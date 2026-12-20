@@ -10,3 +10,6 @@ plotly
 numpy
 Flask-Compress
 gunicorn
+polars
+fastexcel
+pyarrow

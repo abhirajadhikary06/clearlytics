@@ -28,6 +28,7 @@ from werkzeug.utils import secure_filename
 # pyrefly: ignore [missing-import]
 from dotenv import load_dotenv
 
+from utils.timing import stage_timer, report_timings
 from utils.data_loader import load_dataset
 from utils.analysis import basic_statistics, column_overview, generate_text_insights
 from utils.visualization import create_charts
@@ -345,18 +346,26 @@ def dashboard():
             session.pop("last_filename", None)
             return redirect(url_for("index"))
 
-    try:
-        df = load_dataset(file_path=str(local_path))
+    timings = {}
 
-        preview_table = df.head(20).to_html(
-            classes="table table-hover table-sm",
-            border=0,
-            index=False,
-        )
-        summary_table    = basic_statistics(df)
-        column_info_table = column_overview(df)
-        text_insights    = generate_text_insights(df)
-        charts           = create_charts(df)
+    try:
+        with stage_timer("load_dataset", timings):
+            df = load_dataset(file_path=str(local_path))
+
+        with stage_timer("analysis (stats + overview + insights)", timings):
+            preview_table = df.head(20).to_html(
+                classes="table table-hover table-sm",
+                border=0,
+                index=False,
+            )
+            summary_table    = basic_statistics(df)
+            column_info_table = column_overview(df)
+            text_insights    = generate_text_insights(df)
+
+        with stage_timer("visualization (plotly charts)", timings):
+            charts = create_charts(df)
+
+        report_timings(timings)
 
         return render_template(
             "dashboard.html",
