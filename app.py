@@ -30,7 +30,12 @@ from dotenv import load_dotenv
 
 from utils.timing import stage_timer, report_timings
 from utils.data_loader import load_dataset
-from utils.analysis import basic_statistics, column_overview, generate_text_insights
+from utils.analysis import (
+    basic_statistics,
+    column_overview,
+    generate_text_insights,
+    preview_table,
+)
 from utils.visualization import create_charts
 
 # ---------------------------------------------------------------------------
@@ -353,11 +358,7 @@ def dashboard():
             df = load_dataset(file_path=str(local_path))
 
         with stage_timer("analysis (stats + overview + insights)", timings):
-            preview_table = df.head(20).to_html(
-                classes="table table-hover table-sm",
-                border=0,
-                index=False,
-            )
+            preview_table_html = preview_table(df)
             summary_table    = basic_statistics(df)
             column_info_table = column_overview(df)
             text_insights    = generate_text_insights(df)
@@ -369,7 +370,7 @@ def dashboard():
 
         return render_template(
             "dashboard.html",
-            preview_table=preview_table,
+            preview_table=preview_table_html,
             summary_table=summary_table,
             column_info_table=column_info_table,
             text_insights=text_insights,

@@ -14,8 +14,8 @@ high-performance WebGL rendering engine and AI-driven insights.
 --------------------------------------------------------------------------------
 * BACKEND FRAMEWORK: Flask (Python 3.12+) + Flask-Compress + Gunicorn
   - Handles routing, session management, and Gzip-compressed data transfer.
-* DATA PROCESSING: Pandas & NumPy (High-Speed C-Parsing Engine)
-  - Ultra-fast data ingestion and multi-dimensional mathematical calculations.
+* DATA PROCESSING: Polars & NumPy (Multithreaded Engine)
+  - Fast data ingestion and multi-dimensional mathematical calculations.
 * VISUALIZATION: Plotly (3D WebGL Engine)
   - Renders 3D Distribution, 3D Trend, and 3D Volumetric charts using WebGL.
 * DATABASE & AUTH: Neon (PostgreSQL) + bcrypt
@@ -60,7 +60,7 @@ STEP 3: DATA INGESTION
 - Flask reads the file bytes directly into memory (zero local disk spill).
 
 STEP 4: HYBRID PROCESSING
-- DATA ENGINE: Pandas parses the file using the high-speed 'C' engine.
+- DATA ENGINE: Polars parses the file with its multithreaded reader.
 - CLOUD SYNC: A background thread initiates an object-storage upload.
 - VIZ ENGINE: Plotly generates WebGL-based JSON models for the dashboard.
 
@@ -75,7 +75,7 @@ STEP 5: IMMERSIVE ANALYSIS
 ├── utils/              # Calculation, Insights, and Viz engines
 ├── static/             # Plain-theme CSS and theme JS
 ├── templates/          # Jinja2 HTML templates (Login, Settings, Dashboard)
-├── requirements.txt    # Backend dependencies (Flask, Pandas, psycopg2, boto3)
+├── requirements.txt    # Backend dependencies (Flask, Polars, psycopg2, boto3)
 ├── Procfile            # Cloud deployment instructions (Render/Heroku)
 ├── .env                # Environment secrets and API credentials
 └── neon_setup.sql      # Database schema for user data

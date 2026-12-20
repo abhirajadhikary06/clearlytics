@@ -10,7 +10,7 @@ Data Studio is a web application for quick data exploration. Upload a dataset (C
 *   **3D Visualization**: Distribution, trend, and composition charts rendered with Plotly's WebGL engine.
 *   **Narrative Insights**: Automated max/min/avg and trend summaries for numeric columns.
 *   **Plain UI/UX**: Neutral palette with a blue accent, subtle borders, and full dark mode support.
-*   **Multi-Format Data Engine**: Native support for `.csv`, `.xlsx`, `.xls`, and `.json` with fast C-based parsing.
+*   **Multi-Format Data Engine**: Native support for `.csv`, `.xlsx`, `.xls`, and `.json` with multithreaded Polars parsing.
 *   **Cloud Dataset Archival**: Non-blocking background uploads to S3-compatible object storage (Neon Object Storage, R2, B2, or AWS S3).
 
 ---
@@ -21,7 +21,7 @@ Data Studio is a web application for quick data exploration. Upload a dataset (C
 | :--- | :--- |
 | **Backend** | Flask (Python 3.12+), Flask-Compress, Gunicorn |
 | **Frontend** | Jinja2, Bootstrap 5.3 |
-| **Data Processing** | Pandas, NumPy |
+| **Data Processing** | Polars, NumPy |
 | **Visualization** | Plotly (WebGL Engine) |
 | **Database & Auth** | Neon (PostgreSQL) + bcrypt |
 | **Object Storage** | S3-compatible API via boto3 |
@@ -39,6 +39,7 @@ Data Studio is a web application for quick data exploration. Upload a dataset (C
 ├── templates/          # Jinja2 HTML templates (Auth, Dashboard, Settings)
 ├── uploads/            # Transient local copies of uploaded files
 ├── neon_setup.sql      # SQL schema for the Neon database
+├── benchmark.py        # Polars pipeline timing benchmark
 ├── requirements.txt    # Python dependencies
 ├── Procfile            # Cloud deployment entrypoint (gunicorn)
 └── .env                # Environment secrets and credentials
