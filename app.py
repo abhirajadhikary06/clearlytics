@@ -83,24 +83,61 @@ def get_db():
 
 
 # ---------------------------------------------------------------------------
-# Object Storage (S3-compatible: AWS S3 / Cloudflare R2 / Backblaze B2 …)
+# Object Storage (Neon Object Storage, S3-compatible; also works with R2/B2/S3)
 # ---------------------------------------------------------------------------
-STORAGE_ENDPOINT   = os.getenv("STORAGE_ENDPOINT")
-STORAGE_ACCESS_KEY = os.getenv("STORAGE_ACCESS_KEY")
-STORAGE_SECRET_KEY = os.getenv("STORAGE_SECRET_KEY")
-STORAGE_BUCKET     = os.getenv("STORAGE_BUCKET", "datastudio-uploads")
-STORAGE_REGION     = os.getenv("STORAGE_REGION", "auto")
+# Neon writes AWS-standard names (AWS_ENDPOINT_URL_S3, AWS_ACCESS_KEY_ID,
+# AWS_SECRET_ACCESS_KEY, AWS_REGION) via `neon env pull`; we accept those first
+# and fall back to the STORAGE_* names. A valid Neon storage secret is an
+# nsk_live_... value — a nak_live_... access key paired with anything else
+# signs to SignatureDoesNotMatch.
+def _env_first(*names: str, default: str = "") -> str:
+    for name in names:
+        value = os.getenv(name)
+        if value:
+            return value
+    return default
+
+
+STORAGE_ENDPOINT   = _env_first("AWS_ENDPOINT_URL_S3", "STORAGE_ENDPOINT")
+STORAGE_ACCESS_KEY = _env_first("AWS_ACCESS_KEY_ID", "STORAGE_ACCESS_KEY")
+STORAGE_SECRET_KEY = _env_first("AWS_SECRET_ACCESS_KEY", "STORAGE_SECRET_KEY")
+STORAGE_BUCKET     = _env_first("AWS_BUCKET", "STORAGE_BUCKET", default="data")
+STORAGE_REGION     = _env_first("AWS_REGION", "STORAGE_REGION", default="ap-southeast-1")
 
 
 def get_s3():
+    """boto3 client for the S3-compatible endpoint (path-style addressing)."""
     kwargs = dict(
         aws_access_key_id=STORAGE_ACCESS_KEY,
         aws_secret_access_key=STORAGE_SECRET_KEY,
         region_name=STORAGE_REGION,
+        config=boto3.session.Config(
+            s3={"addressing_style": "path"},
+            retries={"max_attempts": 2, "mode": "standard"},
+            connect_timeout=5,
+            read_timeout=10,
+        ),
     )
     if STORAGE_ENDPOINT:
         kwargs["endpoint_url"] = STORAGE_ENDPOINT
     return boto3.client("s3", **kwargs)
+
+
+def _classify_storage_error(err: ClientError) -> str:
+    """Map Neon storage auth failures to their documented causes/fixes."""
+    code = err.response.get("Error", {}).get("Code", "")
+    if code == "SignatureDoesNotMatch":
+        return (
+            "Storage auth failed: wrong SECRET key (SignatureDoesNotMatch). Neon storage "
+            "secrets are nsk_live_... values; reveal/rotate one with "
+            "`neon credentials reveal <token_id>` or create a new credential with "
+            "storage:read+storage:write scopes, then update AWS_SECRET_ACCESS_KEY."
+        )
+    if code == "InvalidAccessKeyId":
+        return "Storage auth failed: wrong/revoked access key (InvalidAccessKeyId). Check AWS_ACCESS_KEY_ID."
+    if code == "AccessDenied":
+        return "Storage denied: credential lacks storage:read/storage:write scope or wrong branch lineage."
+    return f"Storage error ({code}): {err}"
 
 
 def storage_upload(file_bytes: bytes, object_key: str) -> bool:
@@ -118,7 +155,7 @@ def storage_upload(file_bytes: bytes, object_key: str) -> bool:
             print(f"DEBUG: ✅ Storage upload OK — {object_key}")
             return True
         except ClientError as err:
-            print(f"DEBUG: ❌ Upload attempt {attempt}/3 failed: {err}")
+            print(f"DEBUG: ❌ Upload attempt {attempt}/3 failed: {_classify_storage_error(err)}")
             if attempt < 3:
                 time.sleep(2 ** (attempt - 1))
     return False
@@ -131,7 +168,7 @@ def storage_download(object_key: str) -> bytes | None:
         resp = get_s3().get_object(Bucket=STORAGE_BUCKET, Key=object_key)
         return resp["Body"].read()
     except ClientError as err:
-        print(f"DEBUG: Storage download failed for '{object_key}': {err}")
+        print(f"DEBUG: Storage download failed for '{object_key}': {_classify_storage_error(err)}")
         return None
 
 
@@ -408,6 +445,19 @@ def new_file():
 @app.route("/health")
 def health():
     return {"status": "ok", "service": "data-studio"}
+
+
+@app.route("/health/storage")
+def health_storage():
+    """Probe object storage reachability and credential validity."""
+    if not (STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY):
+        return {"status": "unconfigured", "bucket": STORAGE_BUCKET}, 503
+    try:
+        get_s3().head_bucket(Bucket=STORAGE_BUCKET)
+        return {"status": "ok", "bucket": STORAGE_BUCKET, "region": STORAGE_REGION}
+    except ClientError as err:
+        return {"status": "error", "bucket": STORAGE_BUCKET,
+                "detail": _classify_storage_error(err)}, 503
 
 
 # ---------------------------------------------------------------------------
