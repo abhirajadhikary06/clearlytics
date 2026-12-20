@@ -2,7 +2,9 @@ Flask
 pandas
 openpyxl
 xlrd>=2.0.1
-supabase
+psycopg2-binary
+bcrypt
+boto3
 python-dotenv
 plotly
 numpy
