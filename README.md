@@ -7,7 +7,7 @@ Data Studio is a web application for quick data exploration. Upload a dataset (C
 ## Key Features
 
 *   **Simple Authentication**: Email/password login with bcrypt hashing and secure Flask sessions. Accounts activate immediately on signup.
-*   **3D Visualization**: Distribution, trend, and composition charts rendered with Plotly's WebGL engine.
+*   **Adaptive Visualization**: Charts are chosen automatically from the dataset's shape — correlation heatmaps and scatters for numeric-heavy data, time-series lines when temporal columns exist, and bar/donut charts for categorical fields, plus a 3D scatter when three or more numeric columns are present.
 *   **Narrative Insights**: Automated max/min/avg and trend summaries for numeric columns.
 *   **Plain UI/UX**: Neutral palette with a blue accent, subtle borders, and full dark mode support.
 *   **Multi-Format Data Engine**: Native support for `.csv`, `.tsv`, `.json`, `.ndjson`, `.xlsx`, `.xls`, `.xlsb`, `.ods`, `.parquet`, `.avro`, `.arrow`/`.feather`/`.ipc` with multithreaded Polars parsing.

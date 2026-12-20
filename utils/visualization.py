@@ -1,17 +1,27 @@
 from __future__ import annotations
 
+import re
+from typing import Dict, List
+
 import numpy as np
 import plotly.graph_objects as go
 import polars as pl
-from typing import Dict
 
 FONT_STACK = "Arial, Helvetica, sans-serif"
+PALETTE = ["#2563eb", "#60a5fa", "#93c5fd", "#1e40af", "#64748b", "#94a3b8", "#7c3aed", "#0891b2"]
+
+MAX_HISTOGRAMS = 3
+MAX_BOX_COLUMNS = 5
+PIE_MAX_UNIQUE = 8
+BAR_MAX_UNIQUE = 30
+SCATTER_SAMPLE = 5_000
+SCATTER3D_SAMPLE = 2_000
+SCATTER3D_MAX_ROWS = 200_000
 
 
-def _layout(title: str, scene: dict) -> dict:
-    return dict(
+def _layout(title: str, scene: dict | None = None) -> dict:
+    layout = dict(
         title=title,
-        scene=scene,
         hoverlabel=dict(
             bgcolor="#FFFFFF",
             bordercolor="#d8dee4",
@@ -21,206 +31,320 @@ def _layout(title: str, scene: dict) -> dict:
         ),
         font_family=FONT_STACK,
         paper_bgcolor="rgba(0,0,0,0)",
-        margin=dict(l=0, r=0, b=0, t=40),
+        margin=dict(l=40, r=20, b=40, t=40),
     )
+    if scene is not None:
+        layout["scene"] = scene
+    else:
+        layout["plot_bgcolor"] = "rgba(0,0,0,0)"
+        layout["xaxis"] = dict(gridcolor="#e5e7eb", zeroline=False)
+        layout["yaxis"] = dict(gridcolor="#e5e7eb", zeroline=False)
+    return layout
 
 
-def _first_numeric_column(df: pl.DataFrame) -> str | None:
-    for name, dtype in df.schema.items():
-        if dtype.is_numeric():
-            return name
-    return None
+def _slug(*parts: str) -> str:
+    text = "_".join(p for p in parts if p)
+    slug = re.sub(r"[^A-Za-z0-9]+", "_", text).strip("_").lower()
+    return slug or "chart"
 
 
-def _first_categorical_column(df: pl.DataFrame, max_unique: int = 15) -> str | None:
-    for name, dtype in df.schema.items():
-        if dtype.is_numeric():
+class _Profile:
+    """Structural facts about the dataset that drive chart selection."""
+
+    def __init__(self, df: pl.DataFrame):
+        self.df = df
+        self.rows = df.height
+        self.numeric_cols: List[str] = []
+        self.temporal_cols: List[str] = []
+        self.string_cols: List[str] = []
+        self.cardinality: Dict[str, int] = {}
+
+        for name, dtype in df.schema.items():
+            if dtype.is_numeric():
+                self.numeric_cols.append(name)
+            elif dtype in (pl.Date, pl.Datetime):
+                self.temporal_cols.append(name)
+            elif dtype == pl.String or dtype in (pl.Categorical, pl.Enum):
+                self.string_cols.append(name)
+
+        for col in self.string_cols:
+            self.cardinality[col] = df.get_column(col).n_unique()
+
+    def low_card_categoricals(self, limit: int) -> List[str]:
+        return [
+            c for c in self.string_cols
+            if 1 < self.cardinality.get(c, 0) <= limit
+        ]
+
+
+def _corr_matrix(df: pl.DataFrame, cols: List[str]) -> np.ndarray | None:
+    sub = df.select(cols).drop_nulls()
+    if sub.height < 3:
+        return None
+    arr = sub.to_numpy()
+    try:
+        corr = np.corrcoef(arr.T)
+    except ValueError:
+        return None
+    return np.nan_to_num(corr, nan=0.0)
+
+
+def _best_pair(corr: np.ndarray, cols: List[str]):
+    """Highest |correlation| pair (excluding self-pairs)."""
+    best = None
+    for i in range(len(cols)):
+        for j in range(i + 1, len(cols)):
+            strength = abs(corr[i, j])
+            if best is None or strength > best[0]:
+                best = (strength, cols[i], cols[j], corr[i, j])
+    return best
+
+
+def _sample_numpy(arr: np.ndarray, cap: int, seed: int = 0) -> np.ndarray:
+    if len(arr) <= cap:
+        return arr
+    rng = np.random.default_rng(seed)
+    return arr[rng.choice(len(arr), cap, replace=False)]
+
+
+# --- Individual chart builders (each returns (key, title, figure) or None) ---
+
+def _chart_histograms(p: _Profile):
+    out = []
+    for col in p.numeric_cols[:MAX_HISTOGRAMS]:
+        values = p.df.get_column(col).drop_nulls()
+        if values.is_empty():
             continue
-        if df.get_column(name).n_unique() <= max_unique:
-            return name
-    return None
+        fig = go.Figure()
+        fig.add_trace(go.Histogram(
+            x=values.to_numpy(),
+            marker=dict(color=PALETTE[0], line=dict(color="#FFFFFF", width=0.5)),
+            opacity=0.9,
+            name=col,
+        ))
+        fig.update_layout(**_layout(f"Distribution of {col}"))
+        fig.update_xaxes(title_text=col)
+        fig.update_yaxes(title_text="count")
+        out.append((_slug("hist", col), f"Distribution of {col}", fig))
+    return out
 
 
-def create_charts(df: pl.DataFrame, output_dir: str = None) -> Dict[str, str]:
+def _chart_box(p: _Profile):
+    cols = p.numeric_cols[:MAX_BOX_COLUMNS]
+    if not cols:
+        return None
+    fig = go.Figure()
+    for i, col in enumerate(cols):
+        col_values = p.df.get_column(col).drop_nulls().to_numpy()
+        col_values = _sample_numpy(col_values, 20_000, seed=i)
+        fig.add_trace(go.Box(
+            y=col_values,
+            name=col,
+            marker=dict(color=PALETTE[i % len(PALETTE)]),
+            boxmean=True,
+        ))
+    fig.update_layout(**_layout("Box plot of numeric columns"))
+    return [(_slug("box", "numeric"), "Box plot of numeric columns", fig)]
+
+
+def _chart_correlation_heatmap(p: _Profile):
+    cols = p.numeric_cols
+    if len(cols) < 2:
+        return None
+    corr = _corr_matrix(p.df, cols)
+    if corr is None:
+        return None
+    fig = go.Figure()
+    fig.add_trace(go.Heatmap(
+        z=corr.tolist(),
+        x=cols,
+        y=cols,
+        colorscale="Blues",
+        zmin=-1, zmax=1,
+        colorbar=dict(title="corr"),
+        text=[[f"{corr[i, j]:.2f}" for j in range(len(cols))] for i in range(len(cols))],
+        texttemplate="%{text}",
+    ))
+    fig.update_layout(**_layout("Correlation heatmap"))
+    return [(_slug("corr", "heatmap"), "Correlation heatmap", fig)]
+
+
+def _chart_scatter_pair(p: _Profile):
+    cols = p.numeric_cols
+    if len(cols) < 2:
+        return None
+    corr = _corr_matrix(p.df, cols)
+    if corr is None:
+        return None
+    best = _best_pair(corr, cols)
+    if best is None:
+        return None
+    _, x_col, y_col, r = best
+    xs = p.df.get_column(x_col).drop_nulls()
+    ys = p.df.get_column(y_col).drop_nulls()
+    sub = p.df.select([x_col, y_col]).drop_nulls()
+    xs = _sample_numpy(sub.get_column(x_col).to_numpy(), SCATTER_SAMPLE)
+    ys = _sample_numpy(sub.get_column(y_col).to_numpy(), SCATTER_SAMPLE)
+    fig = go.Figure()
+    fig.add_trace(go.Scattergl(
+        x=xs.tolist(), y=ys.tolist(),
+        mode="markers",
+        marker=dict(size=5, color=PALETTE[1], opacity=0.65),
+        name=f"{y_col} vs {x_col}",
+        hovertemplate=f"<b>{x_col}:</b> %{{x}}<br><b>{y_col}:</b> %{{y}}<extra></extra>",
+    ))
+    fig.update_layout(**_layout(f"Scatter: {y_col} vs {x_col} (r = {r:+.2f})"))
+    fig.update_xaxes(title_text=x_col)
+    fig.update_yaxes(title_text=y_col)
+    return [(_slug("scatter", x_col, y_col), f"Scatter: {y_col} vs {x_col}", fig)]
+
+
+def _chart_line_temporal(p: _Profile):
+    if not p.temporal_cols or not p.numeric_cols:
+        return None
+    t_col = p.temporal_cols[0]
+    y_col = p.numeric_cols[0]
+    sub = p.df.sort(t_col)
+    xs = sub.get_column(t_col).to_list()
+    ys = sub.get_column(y_col).to_list()
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=xs, y=ys,
+        mode="lines",
+        line=dict(color=PALETTE[0], width=2),
+        name=y_col,
+        hovertemplate=f"<b>{t_col}:</b> %{{x}}<br><b>{y_col}:</b> %{{y}}<extra></extra>",
+    ))
+    fig.update_layout(**_layout(f"Trend of {y_col} over {t_col}"))
+    fig.update_xaxes(title_text=t_col)
+    fig.update_yaxes(title_text=y_col)
+    return [(_slug("line", t_col, y_col), f"Trend of {y_col} over {t_col}", fig)]
+
+
+def _chart_categorical_bar(p: _Profile):
+    cats = p.low_card_categoricals(BAR_MAX_UNIQUE)
+    if not cats or not p.numeric_cols:
+        return None
+    cat = cats[0]
+    num = p.numeric_cols[0]
+    agg = (
+        p.df.group_by(cat)
+        .agg(pl.col(num).mean().alias("avg"))
+        .sort("avg", descending=True)
+        .head(15)
+    )
+    labels = agg.get_column(cat).cast(pl.String).to_list()
+    values = agg.get_column("avg").to_list()
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        x=labels, y=values,
+        marker=dict(color=PALETTE[0]),
+        name=f"avg {num}",
+        hovertemplate=f"<b>{cat}:</b> %{{x}}<br><b>avg {num}:</b> %{{y:.2f}}<extra></extra>",
+    ))
+    fig.update_layout(**_layout(f"Average {num} by {cat}"))
+    fig.update_xaxes(title_text=cat)
+    fig.update_yaxes(title_text=f"avg {num}")
+    return [(_slug("bar", cat, num), f"Average {num} by {cat}", fig)]
+
+
+def _chart_categorical_pie(p: _Profile):
+    cats = p.low_card_categoricals(PIE_MAX_UNIQUE)
+    if not cats:
+        return None
+    cat = cats[0]
+    comp = p.df.get_column(cat).value_counts(sort=True).head(PIE_MAX_UNIQUE)
+    cat_name = comp.columns[0]
+    labels = comp.get_column(cat_name).cast(pl.String).to_list()
+    values = comp.get_column("count").to_list()
+    fig = go.Figure()
+    fig.add_trace(go.Pie(
+        labels=labels, values=values,
+        hole=0.55,
+        marker=dict(colors=PALETTE[: len(labels)], line=dict(color="#FFFFFF", width=1)),
+        textinfo="percent",
+    ))
+    fig.update_layout(**_layout(f"Composition of {cat}"))
+    return [(_slug("donut", cat), f"Composition of {cat}", fig)]
+
+
+def _chart_scatter3d(p: _Profile):
+    cols = p.numeric_cols[:3]
+    if len(cols) < 3 or p.rows > SCATTER3D_MAX_ROWS or p.rows < 10:
+        return None
+    sub = p.df.select(cols).drop_nulls()
+    if sub.height < 10:
+        return None
+    if sub.height > SCATTER3D_SAMPLE:
+        sub = sub.sample(n=SCATTER3D_SAMPLE, seed=42)
+    xs = sub.get_column(cols[0]).to_list()
+    ys = sub.get_column(cols[1]).to_list()
+    zs = sub.get_column(cols[2]).to_list()
+    fig = go.Figure()
+    fig.add_trace(go.Scatter3d(
+        x=xs, y=ys, z=zs,
+        mode="markers",
+        marker=dict(size=4, color=zs, colorscale="Blues", showscale=False,
+                    line=dict(color="#FFFFFF", width=0.5)),
+        name="points",
+        hovertemplate=(
+            f"<b>{cols[0]}:</b> %{{x}}<br><b>{cols[1]}:</b> %{{y}}<br>"
+            f"<b>{cols[2]}:</b> %{{z}}<extra></extra>"
+        ),
+    ))
+    fig.update_layout(**_layout(
+        f"3D scatter: {cols[0]}, {cols[1]}, {cols[2]}",
+        dict(
+            xaxis_title=cols[0],
+            yaxis_title=cols[1],
+            zaxis_title=cols[2],
+            bgcolor="rgba(0,0,0,0)",
+            dragmode="orbit",
+        ),
+    ))
+    return [(_slug("scatter3d", *cols), "3D scatter", fig)]
+
+
+_BUILDERS = [
+    _chart_correlation_heatmap,
+    _chart_scatter_pair,
+    _chart_histograms,
+    _chart_box,
+    _chart_line_temporal,
+    _chart_categorical_bar,
+    _chart_categorical_pie,
+    _chart_scatter3d,
+]
+
+MAX_CHARTS = 9
+
+
+def create_charts(df: pl.DataFrame, output_dir: str = None) -> List[Dict[str, str]]:
     """
-    Build the interactive 3D Plotly charts from a polars DataFrame.
-    Returns a dict mapping chart name -> Plotly JSON string.
+    Adaptive chart engine.
+
+    Profiles the dataset (numeric / temporal / low-cardinality string columns,
+    row count, pairwise correlations) and picks chart types that fit:
+      - correlation heatmap + scatter of the strongest numeric pair
+      - histograms and box plots for numeric distributions
+      - a time-series line when a date/datetime column exists
+      - a mean bar chart and a donut when a low-cardinality category exists
+      - a 3D scatter only when 3+ numeric columns and a reasonable row count
+    Returns a list of {key, title, json} dicts (empty list if nothing fits).
     """
-    charts: Dict[str, str] = {}
+    profile = _Profile(df)
 
-    numeric_col = _first_numeric_column(df)
-    categorical_col = _first_categorical_column(df)
+    charts: List[Dict[str, str]] = []
+    seen_keys = set()
 
-    # 1. 3D Distribution (histogram stems in 3D space)
-    if numeric_col:
-        values = df.get_column(numeric_col).drop_nulls().to_numpy()
-        counts, bins = np.histogram(values, bins=20)
-        bin_centers = ((bins[:-1] + bins[1:]) / 2).tolist()
-        counts_list = counts.tolist()
-
-        fig = go.Figure()
-
-        stem_x: list = []
-        stem_y: list = []
-        stem_z: list = []
-        for i in range(len(counts_list)):
-            stem_x.extend([bin_centers[i], bin_centers[i], None])
-            stem_y.extend([0, counts_list[i], None])
-            stem_z.extend([0, 0, None])
-
-        fig.add_trace(go.Scatter3d(
-            x=stem_x, y=stem_y, z=stem_z,
-            mode="lines",
-            line=dict(color="#94a3b8", width=6),
-            showlegend=False,
-            hoverinfo="skip",
-        ))
-
-        fig.add_trace(go.Scatter3d(
-            x=bin_centers, y=counts_list, z=[0] * len(counts_list),
-            mode="markers",
-            marker=dict(size=8, color="#2563eb", symbol="diamond",
-                        line=dict(color="#FFFFFF", width=1)),
-            name="Frequency",
-            hovertemplate="<b>Value Range:</b> %{x}<br><b>Count:</b> %{y}<extra></extra>",
-        ))
-
-        fig.update_layout(
-            **_layout(
-                f"3D Distribution of {numeric_col}",
-                dict(
-                    xaxis_title=numeric_col,
-                    yaxis_title="Frequency",
-                    zaxis_title="",
-                    zaxis=dict(showticklabels=False, showgrid=False, zeroline=False),
-                    bgcolor="rgba(0,0,0,0)",
-                    dragmode="orbit",
-                ),
-            )
-        )
-        charts["distribution"] = fig.to_json()
-
-    # 2. 3D Trend chart
-    if numeric_col:
-        plot_df = df
-        if df.height > 1000:
-            plot_df = df.sample(n=1000, seed=42)
-
-        y_values = plot_df.get_column(numeric_col).to_numpy()
-        x_values = list(range(len(y_values)))
-        z_values = np.linspace(0, 10, len(y_values)).tolist()
-
-        fig = go.Figure()
-        fig.add_trace(go.Scatter3d(
-            x=x_values, y=y_values.tolist(), z=z_values,
-            mode="lines+markers",
-            line=dict(color="#2563eb", width=4),
-            marker=dict(size=4, color="#60a5fa", opacity=1,
-                        line=dict(color="#FFFFFF", width=1)),
-            name="Trend",
-            hovertemplate="<b>Index:</b> %{x}<br><b>Value:</b> %{y}<br><b>Sequence:</b> %{z}<extra></extra>",
-        ))
-
-        fig.update_layout(
-            **_layout(
-                f"3D Trend Analysis: {numeric_col}",
-                dict(
-                    xaxis_title="Observation ID",
-                    yaxis_title=numeric_col,
-                    zaxis_title="Time Depth",
-                    bgcolor="rgba(0,0,0,0)",
-                    dragmode="orbit",
-                ),
-            )
-        )
-        charts["trend"] = fig.to_json()
-
-    # 3. Categorical averages (3D bars)
-    if categorical_col and numeric_col:
-        agg = (
-            df.group_by(categorical_col)
-            .agg(pl.col(numeric_col).mean().alias("avg_value"))
-            .sort("avg_value", descending=True)
-            .head(10)
-        )
-
-        fig = go.Figure()
-        colors = ["#2563eb", "#60a5fa", "#93c5fd", "#1e40af"]
-        labels = agg.get_column(categorical_col).to_list()
-        values = agg.get_column("avg_value").to_list()
-
-        for i, (label, value) in enumerate(zip(labels, values)):
-            fig.add_trace(go.Scatter3d(
-                x=[label, label],
-                y=[0, value],
-                z=[i, i],
-                mode="lines+markers",
-                line=dict(color=colors[i % len(colors)], width=12),
-                marker=dict(size=8, symbol="square", line=dict(color="#FFFFFF", width=1)),
-                name=str(label),
-                hovertemplate=(
-                    f"<b>{categorical_col}:</b> {label}<br>"
-                    f"<b>Avg {numeric_col}:</b> {value:.2f}<extra></extra>"
-                ),
-            ))
-
-        fig.update_layout(
-            **_layout(
-                f"3D Average {numeric_col} by {categorical_col}",
-                dict(
-                    xaxis_title=categorical_col,
-                    yaxis_title=f"Avg {numeric_col}",
-                    zaxis_title="Category Index",
-                    bgcolor="rgba(0,0,0,0)",
-                    dragmode="orbit",
-                ),
-            )
-        )
-        charts["categorical"] = fig.to_json()
-
-    # 4. Composition (volumetric pie-equivalent)
-    if categorical_col:
-        comp = (
-            df.get_column(categorical_col)
-            .value_counts(sort=True)
-            .head(10)
-        )
-        cat_name = comp.columns[0]
-        labels = comp.get_column(cat_name).to_list()
-        radius = comp.get_column("count").to_numpy()
-
-        theta = np.linspace(0, 2 * np.pi, len(radius), endpoint=False)
-
-        fig = go.Figure()
-        fig.add_trace(go.Scatter3d(
-            x=(np.cos(theta) * 10).tolist(),
-            y=(np.sin(theta) * 10).tolist(),
-            z=radius.tolist(),
-            mode="markers+text",
-            marker=dict(
-                size=(radius / radius.max() * 30).tolist() if len(radius) else [],
-                color=radius,
-                colorscale=[[0, "#93c5fd"], [1, "#2563eb"]],
-                showscale=False,
-                line=dict(color="#FFFFFF", width=1),
-            ),
-            text=labels,
-            name="Composition",
-            hovertemplate="<b>Category:</b> %{text}<br><b>Count:</b> %{z}<extra></extra>",
-        ))
-
-        fig.update_layout(
-            **_layout(
-                f"3D Composition of {categorical_col}",
-                dict(
-                    xaxis=dict(showticklabels=False, showgrid=False, zeroline=False, title=""),
-                    yaxis=dict(showticklabels=False, showgrid=False, zeroline=False, title=""),
-                    zaxis_title="Count",
-                    bgcolor="rgba(0,0,0,0)",
-                    dragmode="orbit",
-                ),
-            )
-        )
-        charts["composition"] = fig.to_json()
+    for builder in _BUILDERS:
+        built = builder(profile)
+        if not built:
+            continue
+        for key, title, fig in built:
+            if key in seen_keys or len(charts) >= MAX_CHARTS:
+                continue
+            seen_keys.add(key)
+            charts.append({"key": key, "title": title, "json": fig.to_json()})
 
     return charts

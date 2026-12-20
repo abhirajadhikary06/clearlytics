@@ -16,8 +16,9 @@ high-performance WebGL rendering engine and AI-driven insights.
   - Handles routing, session management, and Gzip-compressed data transfer.
 * DATA PROCESSING: Polars & NumPy (Multithreaded Engine)
   - Fast data ingestion and multi-dimensional mathematical calculations.
-* VISUALIZATION: Plotly (3D WebGL Engine)
-  - Renders 3D Distribution, 3D Trend, and 3D Volumetric charts using WebGL.
+* VISUALIZATION: Plotly (adaptive chart engine)
+  - Profiling-driven chart selection: heatmaps, scatters, histograms, box plots,
+    time-series lines, categorical bars/donuts, and 3D scatter when applicable.
 * DATABASE & AUTH: Neon (PostgreSQL) + bcrypt
   - Secure email/password login with server-side Flask sessions.
 * OBJECT STORAGE: S3-compatible API (boto3, Neon Object Storage)
@@ -36,9 +37,10 @@ high-performance WebGL rendering engine and AI-driven insights.
 * Advanced Upload UI: 
   - Interactive Drag & Drop zone with scale-up hover effects.
   - Real-time file info display and validation.
-* Interactive 3D Visualization: 
-  - 360° WebGL Rotation: Explore data from every spatial angle.
-  - Interactive Tooltips: Real-time metric extraction on data point hover.
+* Adaptive Visualization: 
+  - Chart types chosen from dataset structure: heatmap, scatter, histogram,
+    box plot, time-series line, categorical bar/donut, and 3D scatter.
+  - Interactive tooltips with real-time metric extraction on hover.
 * Plain UI/UX: 
   - Clean, neutral design with a blue accent.
   - Dark Mode: Full semantic color reversal for low-light environments.
@@ -65,7 +67,7 @@ STEP 4: HYBRID PROCESSING
 - VIZ ENGINE: Plotly generates WebGL-based JSON models for the dashboard.
 
 STEP 5: IMMERSIVE ANALYSIS
-- The dashboard renders 3D models alongside AI-generated narrative insights.
+- The dashboard renders the adaptive chart set alongside narrative insights.
 - Users explore the "ground truth" of their data with interactive charts.
 
 5. DIRECTORY STRUCTURE

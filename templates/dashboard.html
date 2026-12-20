@@ -144,14 +144,18 @@
       <div class="col-12">
         <h2 class="mb-4 fw-semibold">Charts</h2>
       </div>
-      {% for chart_type, chart_json in charts.items() %}
+      {% for chart in charts %}
       <div class="col-md-6 mb-4">
         <div class="chart-box">
-          <div class="auth-header-tag mb-3">{{ chart_type }} analysis</div>
-          <div id="plot-{{ chart_type }}" class="plotly-chart"
-            style="height: 400px; width: 100%;" data-chart='{{ chart_json | safe }}'>
+          <div class="auth-header-tag mb-3">{{ chart.title }}</div>
+          <div id="plot-{{ chart.key }}" class="plotly-chart"
+            style="height: 400px; width: 100%;" data-chart='{{ chart.json | safe }}'>
           </div>
         </div>
+      </div>
+      {% else %}
+      <div class="col-12">
+        <p class="text-muted">No charts could be generated for this dataset.</p>
       </div>
       {% endfor %}
     </div>
@@ -171,7 +175,7 @@
       document.addEventListener('DOMContentLoaded', function () {
         const charts = document.querySelectorAll('.plotly-chart');
 
-        // 3D Fallback Check
+        // WebGL check (needed only for the optional 3D scatter)
         const canvas = document.createElement('canvas');
         const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
         const webglAvailable = !!gl;
@@ -183,7 +187,7 @@
             // Adjust layout for transparency and styling
             plotData.layout.paper_bgcolor = 'rgba(0,0,0,0)';
             plotData.layout.plot_bgcolor = 'rgba(0,0,0,0)';
-            if (!webglAvailable) {
+            if (!webglAvailable && container.id.startsWith('plot-scatter3d')) {
               container.innerHTML = "<div class='p-4 text-center'><p class='fw-semibold'>3D rendering is not supported on this device.</p><p class='small text-muted'>Please enable WebGL or use a modern browser.</p></div>";
               return;
             }
