@@ -59,7 +59,13 @@ for _f in list(os.listdir(UPLOAD_FOLDER)):
         except Exception:
             pass
 
-ALLOWED_EXTENSIONS = {".csv", ".xlsx", ".xls", ".json"}
+ALLOWED_EXTENSIONS = {
+    ".csv", ".tsv", ".tab",                       # delimited
+    ".json", ".ndjson", ".jsonl",                  # json flavors
+    ".parquet", ".avro",                          # columnar/big-data
+    ".arrow", ".feather", ".ipc",                  # arrow ipc
+    ".xlsx", ".xls", ".xlsb", ".ods",              # excel family
+}
 
 # ---------------------------------------------------------------------------
 # Database (Neon / PostgreSQL)

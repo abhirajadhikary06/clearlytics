@@ -33,9 +33,13 @@ def load_dataset(
     """
     Load a dataset from CSV, Excel, or JSON into a polars DataFrame.
 
-    Readers:
-      - CSV / JSON: polars' multithreaded parsers
-      - XLSX / XLS: polars' calamine-based reader (fastexcel)
+    Readers (all polars-native, multithreaded):
+      - CSV, TSV/TAB          – read_csv (tab-separated via separator)
+      - JSON, NDJSON/JSONL    – read_json / read_ndjson
+      - Parquet                – read_parquet
+      - Avro                   – read_avro
+      - Arrow IPC / Feather    – read_ipc
+      - XLSX / XLS / XLSB / ODS – calamine-based reader (fastexcel)
     """
     ext, source = _resolve_source(file_path, file_content, filename)
 
@@ -43,12 +47,22 @@ def load_dataset(
 
     if ext == ".csv":
         df = pl.read_csv(source)
-    elif ext in (".xlsx", ".xls"):
+    elif ext in (".tsv", ".tab"):
+        df = pl.read_csv(source, separator="\t")
+    elif ext in (".ndjson", ".jsonl"):
+        df = pl.read_ndjson(source)
+    elif ext == ".parquet":
+        df = pl.read_parquet(source)
+    elif ext == ".avro":
+        df = pl.read_avro(source)
+    elif ext in (".arrow", ".feather", ".ipc"):
+        df = pl.read_ipc(source)
+    elif ext in (".xlsx", ".xls", ".xlsb", ".ods"):
         try:
             df = pl.read_excel(source)
         except ImportError as err:
             raise ImportError(
-                "Excel support requires the 'fastexcel' package. "
+                "Excel-family support (.xlsx/.xls/.xlsb/.ods) requires the 'fastexcel' package. "
                 "Install it with: pip install fastexcel"
             ) from err
     elif ext == ".json":

@@ -80,10 +80,11 @@
                 <button type="button" class="btn-neo-outline btn-sm"
                   onclick="document.getElementById('data_file').click()">Choose File</button>
                 <input type="file" id="data_file" name="data_file" class="form-control-hidden"
-                  accept=".csv,.xlsx,.xls,.json" required>
+                  accept=".csv,.tsv,.json,.ndjson,.jsonl,.xlsx,.xls,.xlsb,.ods,.parquet,.avro,.arrow,.feather,.ipc"
+                  required>
                 <div id="file-info" class="file-info-display"></div>
               </div>
-              <div class="small text-muted mt-2 text-center">Supported formats: CSV · Excel · JSON</div>
+              <div class="small text-muted mt-2 text-center">Supported: CSV · TSV · JSON · NDJSON · Excel (XLSX/XLS/XLSB/ODS) · Parquet · Avro · Arrow/Feather</div>
             </div>
             <button type="submit" class="btn-neo w-100">Process data</button>
           </form>

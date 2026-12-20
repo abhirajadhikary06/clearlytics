@@ -32,7 +32,7 @@ high-performance WebGL rendering engine and AI-driven insights.
 * Auth System: 
   - Email/Password login with secure Flask sessions (bcrypt hashing).
   - Accounts activate immediately on signup; users can delete their account from Settings.
-* Multi-format Support: Native processing for .csv, .xlsx, .xls, and .json.
+* Multi-format Support: Native processing for .csv, .tsv, .json, .ndjson, .xlsx, .xls, .xlsb, .ods, .parquet, .avro, and .arrow/.feather/.ipc files.
 * Advanced Upload UI: 
   - Interactive Drag & Drop zone with scale-up hover effects.
   - Real-time file info display and validation.

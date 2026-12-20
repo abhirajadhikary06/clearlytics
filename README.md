@@ -1,21 +1,21 @@
-# 📊 Data Studio
+# Data Studio
 
-Data Studio is a web application for quick data exploration. Upload a dataset (CSV, Excel, JSON) and get summary statistics, structure overviews, narrative insights, and interactive 3D charts — all wrapped in a clean, plain interface with dark mode support.
+Data Studio is a web application for quick data exploration. Upload a dataset (CSV, TSV, JSON, NDJSON, Excel, Parquet, Avro, or Arrow/Feather) and get summary statistics, structure overviews, narrative insights, and interactive 3D charts — all wrapped in a clean, plain interface with dark mode support.
 
 ---
 
-## 🚀 Key Features
+## Key Features
 
 *   **Simple Authentication**: Email/password login with bcrypt hashing and secure Flask sessions. Accounts activate immediately on signup.
 *   **3D Visualization**: Distribution, trend, and composition charts rendered with Plotly's WebGL engine.
 *   **Narrative Insights**: Automated max/min/avg and trend summaries for numeric columns.
 *   **Plain UI/UX**: Neutral palette with a blue accent, subtle borders, and full dark mode support.
-*   **Multi-Format Data Engine**: Native support for `.csv`, `.xlsx`, `.xls`, and `.json` with multithreaded Polars parsing.
+*   **Multi-Format Data Engine**: Native support for `.csv`, `.tsv`, `.json`, `.ndjson`, `.xlsx`, `.xls`, `.xlsb`, `.ods`, `.parquet`, `.avro`, `.arrow`/`.feather`/`.ipc` with multithreaded Polars parsing.
 *   **Cloud Dataset Archival**: Non-blocking background uploads to S3-compatible object storage (Neon Object Storage, R2, B2, or AWS S3).
 
 ---
 
-## 🛠️ Technology Stack
+## Technology Stack
 
 | Layer | Technology |
 | :--- | :--- |
@@ -29,7 +29,7 @@ Data Studio is a web application for quick data exploration. Upload a dataset (C
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```text
 /
@@ -47,7 +47,7 @@ Data Studio is a web application for quick data exploration. Upload a dataset (C
 
 ---
 
-## ⚙️ Local Setup Instructions
+## Local Setup Instructions
 
 ### 1. Prerequisites
 - **Python 3.12+** installed.
@@ -109,9 +109,5 @@ gunicorn app:app --bind 0.0.0.0:$PORT
 
 ---
 
-## 🤝 Contributing
+## Contributing
 Contributions are welcome! Please feel free to submit a Pull Request or open an issue for any bugs or feature requests.
-
-## 📄 License
-© 2025–2026 Yash Khandelwal. All Rights Reserved.
-Made with ❤️ by [Yash Khandelwal](https://github.com/yashkhandelwal16)
