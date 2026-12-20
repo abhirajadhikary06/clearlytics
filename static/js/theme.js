@@ -46,13 +46,14 @@ document.addEventListener('DOMContentLoaded', () => {
     el.addEventListener('mouseleave', hideTooltip);
   });
 
-  // 2. Dark mode toggle
+  // 2. Dark mode toggle (simple switch)
   const themeToggles = document.querySelectorAll('.theme-toggle');
 
   const updateToggleUI = (isDark) => {
     themeToggles.forEach(btn => {
       if (!btn) return;
-      btn.innerHTML = isDark ? '☀️' : '🌙';
+      btn.classList.toggle('is-dark', isDark);
+      btn.setAttribute('aria-checked', isDark ? 'true' : 'false');
     });
 
     if (isDark) {

@@ -200,6 +200,51 @@ a:hover {
   box-shadow: none;
 }
 
+/* --- Theme toggle switch --- */
+
+.theme-toggle {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-main);
+  cursor: pointer;
+  appearance: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.theme-toggle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow);
+  transition: left 0.15s ease, background-color 0.15s ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--accent);
+}
+
+.theme-toggle.is-dark {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.theme-toggle.is-dark::after {
+  left: 22px;
+  background: #ffffff;
+  border-color: var(--accent);
+}
+
 /* --- Forms --- */
 
 .form-control {

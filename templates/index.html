@@ -27,10 +27,8 @@
         Data Studio.
       </a>
       <div class="d-flex align-items-center gap-3">
-        <button class="btn-neo-outline py-2 px-3 theme-toggle" style="font-size: 1.2rem; line-height: 1;"
-          aria-label="Toggle Dark Mode">
-          🌙
-        </button>
+        <button type="button" class="theme-toggle" role="switch" aria-checked="false"
+          aria-label="Toggle dark mode"></button>
         {% if session.get('last_filename') %}
         <a href="/dashboard" class="btn-neo-outline py-2 px-4">Active report</a>
         {% endif %}
