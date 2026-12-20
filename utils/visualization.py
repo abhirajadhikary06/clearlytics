@@ -52,7 +52,7 @@ def create_charts(df: pd.DataFrame, output_dir: str = None) -> Dict[str, str]:
             y=stem_y,
             z=stem_z,
             mode='lines',
-            line=dict(color='#000000', width=8),
+            line=dict(color='#94a3b8', width=6),
             showlegend=False,
             hoverinfo='skip'
         ))
@@ -64,7 +64,7 @@ def create_charts(df: pd.DataFrame, output_dir: str = None) -> Dict[str, str]:
             y=counts,
             z=[0] * len(counts),
             mode='markers',
-            marker=dict(size=8, color='#FFD600', symbol='diamond', line=dict(color='black', width=2)), # YELLOW TOPS
+            marker=dict(size=8, color='#2563eb', symbol='diamond', line=dict(color='#FFFFFF', width=1)),
             name='Frequency',
             hovertemplate="<b>Value Range:</b> %{x}<br><b>Count:</b> %{y}<extra></extra>"
         ))
@@ -81,13 +81,13 @@ def create_charts(df: pd.DataFrame, output_dir: str = None) -> Dict[str, str]:
                 dragmode='orbit' # Explicitly set for rotation stability
             ),
             hoverlabel=dict(
-                bgcolor="#FFD600",
-                bordercolor="#000000",
+                bgcolor="#FFFFFF",
+                bordercolor="#d8dee4",
                 font_size=12,
-                font_family="Outfit",
-                font_color="#000000"
+                font_family="Arial, Helvetica, sans-serif",
+                font_color="#1f2328"
             ),
-            font_family="Outfit",
+            font_family="Arial, Helvetica, sans-serif",
             paper_bgcolor='rgba(0,0,0,0)',
             margin=dict(l=0, r=0, b=0, t=40)
         )
@@ -110,8 +110,8 @@ def create_charts(df: pd.DataFrame, output_dir: str = None) -> Dict[str, str]:
             y=y_values,
             z=z_values,
             mode='lines+markers',
-            line=dict(color='#000000', width=4), # Black line
-            marker=dict(size=4, color='#FFD600', opacity=1, line=dict(color='black', width=1)), # Yellow markers
+            line=dict(color='#2563eb', width=4),
+            marker=dict(size=4, color='#60a5fa', opacity=1, line=dict(color='#FFFFFF', width=1)),
             name="Trend",
             hovertemplate="<b>Index:</b> %{x}<br><b>Value:</b> %{y}<br><b>Sequence:</b> %{z}<extra></extra>"
         ))
@@ -126,13 +126,13 @@ def create_charts(df: pd.DataFrame, output_dir: str = None) -> Dict[str, str]:
                 dragmode='orbit'
             ),
             hoverlabel=dict(
-                bgcolor="#FFD600",
-                bordercolor="#000000",
+                bgcolor="#FFFFFF",
+                bordercolor="#d8dee4",
                 font_size=12,
-                font_family="Outfit",
-                font_color="#000000"
+                font_family="Arial, Helvetica, sans-serif",
+                font_color="#1f2328"
             ),
-            font_family="Outfit",
+            font_family="Arial, Helvetica, sans-serif",
             paper_bgcolor='rgba(0,0,0,0)',
             margin=dict(l=0, r=0, b=0, t=40)
         )
@@ -144,16 +144,15 @@ def create_charts(df: pd.DataFrame, output_dir: str = None) -> Dict[str, str]:
         
         fig = go.Figure()
         
-        # Create 3D Cylinders/Bars
-        colors = ['#FFD600', '#000000', '#FFD600', '#000000'] # Alternating brand colors
+        colors = ['#2563eb', '#60a5fa', '#93c5fd', '#1e40af']
         for i, row in agg_df.iterrows():
             fig.add_trace(go.Scatter3d(
                 x=[row[categorical_col], row[categorical_col]],
                 y=[0, row[numeric_col]],
                 z=[i, i],
                 mode='lines+markers',
-                line=dict(color=colors[i % len(colors)], width=15),
-                marker=dict(size=10, symbol='square', line=dict(color='black', width=2)),
+                line=dict(color=colors[i % len(colors)], width=12),
+                marker=dict(size=8, symbol='square', line=dict(color='#FFFFFF', width=1)),
                 name=str(row[categorical_col]),
                 hovertemplate=f"<b>{categorical_col}:</b> {row[categorical_col]}<br><b>Avg {numeric_col}:</b> {row[numeric_col]:.2f}<extra></extra>"
             ))
@@ -168,13 +167,13 @@ def create_charts(df: pd.DataFrame, output_dir: str = None) -> Dict[str, str]:
                 dragmode='orbit'
             ),
             hoverlabel=dict(
-                bgcolor="#FFD600",
-                bordercolor="#000000",
+                bgcolor="#FFFFFF",
+                bordercolor="#d8dee4",
                 font_size=12,
-                font_family="Outfit",
-                font_color="#000000"
+                font_family="Arial, Helvetica, sans-serif",
+                font_color="#1f2328"
             ),
-            font_family="Outfit",
+            font_family="Arial, Helvetica, sans-serif",
             paper_bgcolor='rgba(0,0,0,0)',
             margin=dict(l=0, r=0, b=0, t=40)
         )
@@ -198,9 +197,9 @@ def create_charts(df: pd.DataFrame, output_dir: str = None) -> Dict[str, str]:
             marker=dict(
                 size=radius/radius.max() * 30,
                 color=radius,
-                colorscale=[[0, '#000000'], [1, '#FFD600']], # Black to Yellow
+                colorscale=[[0, '#93c5fd'], [1, '#2563eb']],
                 showscale=False,
-                line=dict(color='black', width=2)
+                line=dict(color='#FFFFFF', width=1)
             ),
 
             text=counts[categorical_col],
@@ -218,13 +217,13 @@ def create_charts(df: pd.DataFrame, output_dir: str = None) -> Dict[str, str]:
                 dragmode='orbit'
             ),
             hoverlabel=dict(
-                bgcolor="#FFD600",
-                bordercolor="#000000",
+                bgcolor="#FFFFFF",
+                bordercolor="#d8dee4",
                 font_size=12,
-                font_family="Outfit",
-                font_color="#000000"
+                font_family="Arial, Helvetica, sans-serif",
+                font_color="#1f2328"
             ),
-            font_family="Outfit",
+            font_family="Arial, Helvetica, sans-serif",
             paper_bgcolor='rgba(0,0,0,0)',
             margin=dict(l=0, r=0, b=0, t=40)
         )

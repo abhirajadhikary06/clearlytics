@@ -7,8 +7,6 @@
   <title>Data Studio - Modern Analytics</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50%' y='85%' text-anchor='middle' font-size='80'%3E%F0%9F%93%8A%3C/text%3E%3C/svg%3E" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap"
-    rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <script>
     (function () {
@@ -23,19 +21,10 @@
 </head>
 
 <body>
-  <div class="marquee">
-    <div class="marquee-content">
-      ✦ HIGH CONTRAST DIGITAL EXPERIENCES ✦ ANALYTICS ✦ DATA VISUALIZATION ✦ PURE LOGIC ✦ ANALYSE YOUR REPORT ✦ 3D
-      VISUALIZATION ✦ AI Insights ✦
-      ✦ HIGH CONTRAST DIGITAL EXPERIENCES ✦ ANALYTICS ✦ DATA VISUALIZATION ✦ PURE LOGIC ✦ ANALYSE YOUR REPORT ✦ 3D
-      VISUALIZATION ✦ AI Insights ✦
-    </div>
-  </div>
-
   <nav class="navbar">
     <div class="container d-flex justify-content-between align-items-center">
       <a class="navbar-brand" href="/">
-        DATA STUDIO.
+        Data Studio.
       </a>
       <div class="d-flex align-items-center gap-3">
         <button class="btn-neo-outline py-2 px-3 theme-toggle" style="font-size: 1.2rem; line-height: 1;"
@@ -43,9 +32,9 @@
           🌙
         </button>
         {% if session.get('last_filename') %}
-        <a href="/dashboard" class="btn-neo-outline py-2 px-4">Active Report ↘</a>
+        <a href="/dashboard" class="btn-neo-outline py-2 px-4">Active report</a>
         {% endif %}
-        <a href="/settings" class="btn-neo-outline py-2 px-4">Settings ⚙️</a>
+        <a href="/settings" class="btn-neo-outline py-2 px-4">Settings</a>
       </div>
     </div>
   </nav>
@@ -54,35 +43,31 @@
     <div class="row align-items-center">
       <div class="col-lg-7">
         <div class="auth-header-tag mb-4">
-          CREATIVE ENGINEER
+          Welcome
         </div>
         <h1 class="hero-heading">
-          DATA<br>
-          <span class="highlight">STUDIO.</span>
+          Data<br>
+          <span class="highlight">Studio.</span>
         </h1>
         <div class="neo-box mb-5" style="max-width: 500px;">
-          <p class="mb-0 fw-bold text-uppercase">
-            Crafting high-contrast data experiences that <span
-              style="text-decoration: underline; text-decoration-thickness: 4px;">break the mold</span>.
-            Engineered with Precision.
+          <p class="mb-0">
+            Upload a dataset and get statistics, structure insights, and interactive charts in seconds.
           </p>
         </div>
         <div class="d-flex gap-3 mb-5">
           <button class="btn-neo"
-            onclick="document.getElementById('upload-section').scrollIntoView({behavior: 'smooth'})">LET'S START
-            ↘</button>
+            onclick="document.getElementById('upload-section').scrollIntoView({behavior: 'smooth'})">Get started</button>
         </div>
       </div>
       <div class="col-lg-5">
         <div id="upload-section" class="auth-card">
-          <div class="auth-header-tag">Analysis Engine v2.0</div>
-          <h2 class="fw-black text-uppercase mb-4">Run Analytics</h2>
+          <div class="auth-header-tag">Upload</div>
+          <h2 class="mb-4">Run Analytics</h2>
 
           {% with messages = get_flashed_messages(with_categories=true) %}
           {% if messages %}
           {% for category, message in messages %}
-          <div class="neo-box p-3 mb-4"
-            style="background-color: var(--primary-yellow) !important; box-shadow: 4px 4px 0px var(--shadow-color); border: 2px solid black; font-weight: 900; color: black;">
+          <div class="alert alert-{{ 'danger' if category == 'danger' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' }} py-2">
             {{ message }}</div>
           {% endfor %}
           {% endif %}
@@ -92,17 +77,17 @@
             <div class="mb-4">
               <div id="drop-zone" class="drop-zone">
                 <span class="drop-zone-icon">📁</span>
-                <span class="drop-zone-text">Drag & Drop your dataset here</span>
-                <p class="small fw-black text-uppercase mb-3">- OR -</p>
+                <span class="drop-zone-text">Drag &amp; drop your dataset here</span>
+                <p class="small text-muted mb-3">or</p>
                 <button type="button" class="btn-neo-outline btn-sm"
                   onclick="document.getElementById('data_file').click()">Choose File</button>
                 <input type="file" id="data_file" name="data_file" class="form-control-hidden"
                   accept=".csv,.xlsx,.xls,.json" required>
                 <div id="file-info" class="file-info-display"></div>
               </div>
-              <div class="small fw-black mt-2 text-uppercase text-center">Format: CSV · EXCEL · JSON</div>
+              <div class="small text-muted mt-2 text-center">Supported formats: CSV · Excel · JSON</div>
             </div>
-            <button type="submit" class="btn-neo w-100">Process Data ↗</button>
+            <button type="submit" class="btn-neo w-100">Process data</button>
           </form>
         </div>
       </div>
@@ -110,30 +95,30 @@
   </header>
 
   <section class="container mt-5 pt-5 mb-5">
-    <h2 class="mb-5 border-bottom border-dark border-4 pb-2 d-inline-block fw-black text-uppercase">Capabilities</h2>
+    <h2 class="mb-4 fw-semibold">Capabilities</h2>
     <div class="row g-4">
       <div class="col-md-3">
         <div class="stat-card yellow">
           <span class="stat-label">Descriptive</span>
-          <span class="stat-value">STATS</span>
+          <span class="stat-value">Stats</span>
         </div>
       </div>
       <div class="col-md-3">
         <div class="stat-card">
           <span class="stat-label">Visual</span>
-          <span class="stat-value">CHARTS</span>
+          <span class="stat-value">Charts</span>
         </div>
       </div>
       <div class="col-md-3">
         <div class="stat-card">
-          <span class="stat-label">High</span>
-          <span class="stat-value">SPEED</span>
+          <span class="stat-label">Fast</span>
+          <span class="stat-value">Processing</span>
         </div>
       </div>
       <div class="col-md-3">
         <div class="stat-card black">
           <span class="stat-label">Secure</span>
-          <span class="stat-value">AUTH</span>
+          <span class="stat-value">Auth</span>
         </div>
       </div>
     </div>
@@ -145,8 +130,8 @@
   <div id="loading-overlay">
     <div class="loader-box">
       <div class="loader-spinner"></div>
-      <div class="loader-text">Processing Massive Dataset...</div>
-      <div class="small fw-bold mt-2 text-uppercase">Generating 3D Models & Statistics</div>
+      <div class="loader-text">Processing dataset…</div>
+      <div class="small text-muted mt-2">Generating statistics and charts</div>
     </div>
   </div>
 

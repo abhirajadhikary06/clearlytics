@@ -6,8 +6,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard - Data Studio</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap"
-    rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <script>
     (function () {
@@ -26,17 +24,17 @@
   <nav class="navbar">
     <div class="container d-flex justify-content-between align-items-center">
       <a class="navbar-brand" href="/">
-        DATA STUDIO
+        Data Studio
       </a>
       <div class="d-flex align-items-center gap-3">
         <button class="btn-neo-outline py-2 px-3 theme-toggle" style="font-size: 1.2rem; line-height: 1;"
           aria-label="Toggle Dark Mode">
           🌙
         </button>
-        <button class="btn-neo-outline py-2 px-4" onclick="history.back()">Back ↩</button>
+        <button class="btn-neo-outline py-2 px-4" onclick="history.back()">Back</button>
 
-        <a href="/new-file" class="btn-neo-outline py-2 px-4">New File</a>
-        <a href="/settings" class="btn-neo-outline py-2 px-4">Settings ⚙️</a>
+        <a href="/new-file" class="btn-neo-outline py-2 px-4">New file</a>
+        <a href="/settings" class="btn-neo-outline py-2 px-4">Settings</a>
       </div>
     </div>
   </nav>
@@ -45,12 +43,12 @@
     <div class="row mb-5">
       <div class="col-12">
         <div class="auth-header-tag mb-3">
-          ANALYSIS YOUR REPORT
+          Report analysis
         </div>
-        <h1 class="hero-heading mb-1">DATA<br><span class="highlight">INSIGHTS.</span></h1>
+        <h1 class="hero-heading mb-3">Data insights</h1>
         <div class="neo-box p-3 d-inline-block">
-          <p class="fw-black text-uppercase mb-0 small">
-            FILE: {{ filename }} // {{ row_count }} ROWS // {{ column_count }} COLUMNS
+          <p class="mb-0 small text-muted">
+            {{ filename }} · {{ row_count }} rows · {{ column_count }} columns
           </p>
         </div>
       </div>
@@ -60,7 +58,7 @@
     <div class="row g-4 mb-5">
       <div class="col-md-3">
         <div class="stat-card yellow">
-          <span class="stat-label">Total Rows</span>
+          <span class="stat-label">Total rows</span>
           <span class="stat-value">{{ row_count }}</span>
         </div>
       </div>
@@ -79,7 +77,7 @@
       <div class="col-md-3">
         <div class="stat-card black">
           <span class="stat-label">Status</span>
-          <span class="stat-value">READY</span>
+          <span class="stat-value">Ready</span>
         </div>
       </div>
     </div>
@@ -87,31 +85,26 @@
     <!-- Narrative Insights Button & Section -->
     <div class="row mb-5">
       <div class="col-12 text-center">
-        <button class="btn-neo py-3 px-5 mb-4" onclick="toggleInsights()">VIEW NARRATIVE INSIGHTS ⚡</button>
-        <div id="insights-section" class="neo-box text-start mb-4"
-          style="display: none; border-color: var(--primary-yellow);">
-          <div class="auth-header-tag mb-4">AI Insights</div>
-          <h3 class="fw-black text-uppercase mb-4">Data Analytics Story</h3>
+        <button class="btn-neo py-2 px-4 mb-4" onclick="toggleInsights()">View narrative insights</button>
+        <div id="insights-section" class="neo-box text-start mb-4" style="display: none;">
+          <div class="auth-header-tag mb-4">Insights</div>
+          <h3 class="mb-4">Data analysis story</h3>
 
           {% if text_insights %}
           <div class="row g-4">
             {% for insight in text_insights %}
             <div class="col-md-6 mb-3">
-              <div class="p-3 border border-2 shadow-sm"
-                style="background-color: var(--bg-card); border-color: var(--border-color) !important;">
-                <h5 class="fw-black text-uppercase mb-3"
-                  style="color: var(--text-main); border-bottom: 2px solid var(--primary-yellow); display: inline-block;">
-                  Column: {{ insight.column }}
-                </h5>
+              <div class="p-3 border rounded">
+                <h5 class="mb-3">Column: {{ insight.column }}</h5>
                 <ul class="list-unstyled mb-0">
-                  <li class="mb-2"><span class="badge bg-dark text-white me-2">MAX</span> Highest value reached <b>{{
+                  <li class="mb-2"><span class="badge text-bg-secondary me-2">Max</span> Highest value reached <b>{{
                       insight.max }}</b></li>
-                  <li class="mb-2"><span class="badge bg-dark text-white me-2">MIN</span> Lowest value found is <b>{{
+                  <li class="mb-2"><span class="badge text-bg-secondary me-2">Min</span> Lowest value found is <b>{{
                       insight.min }}</b></li>
-                  <li class="mb-2"><span class="badge bg-dark text-white me-2">AVG</span> The average sits at <b>{{
+                  <li class="mb-2"><span class="badge text-bg-secondary me-2">Avg</span> The average sits at <b>{{
                       insight.avg }}</b></li>
-                  <li class="mt-3 pt-2 border-top border-dark border-1 border-opacity-25">
-                    <span class="fw-bold">📈 Trend:</span> {{ insight.trend }}
+                  <li class="mt-3 pt-2 border-top">
+                    <span class="fw-semibold">Trend:</span> {{ insight.trend }}
                   </li>
                 </ul>
               </div>
@@ -119,7 +112,7 @@
             {% endfor %}
           </div>
           {% else %}
-          <p class="fw-bold">No numerical data available for narrative analysis.</p>
+          <p class="fw-normal">No numerical data available for narrative analysis.</p>
           {% endif %}
         </div>
       </div>
@@ -127,14 +120,13 @@
 
     <div class="row g-5 mb-5">
       <div class="col-lg-8">
-        <h2 class="mb-4 border-bottom border-dark border-4 pb-2 d-inline-block fw-black text-uppercase">Data Preview
-        </h2>
+        <h2 class="mb-4 fw-semibold">Data preview</h2>
         <div class="table-container">
           {{ preview_table|safe }}
         </div>
       </div>
       <div class="col-lg-4">
-        <h2 class="mb-4 border-bottom border-dark border-4 pb-2 d-inline-block fw-black text-uppercase">Structure</h2>
+        <h2 class="mb-4 fw-semibold">Structure</h2>
         <div class="table-container">
           {{ column_info_table|safe }}
         </div>
@@ -143,8 +135,7 @@
 
     <div class="row g-5 mb-5">
       <div class="col-12">
-        <h2 class="mb-4 border-bottom border-dark border-4 pb-2 d-inline-block fw-black text-uppercase">Summary Stats
-        </h2>
+        <h2 class="mb-4 fw-semibold">Summary stats</h2>
         <div class="table-container">
           {{ summary_table|safe }}
         </div>
@@ -153,14 +144,13 @@
 
     <div class="row g-4 mb-5">
       <div class="col-12">
-        <h2 class="mb-4 border-bottom border-dark border-4 pb-2 d-inline-block fw-black text-uppercase">Visual Works
-        </h2>
+        <h2 class="mb-4 fw-semibold">Charts</h2>
       </div>
       {% for chart_type, chart_json in charts.items() %}
       <div class="col-md-6 mb-4">
         <div class="chart-box">
           <div class="auth-header-tag mb-3">{{ chart_type }} analysis</div>
-          <div id="plot-{{ chart_type }}" class="plotly-chart border border-dark border-2 bg-white"
+          <div id="plot-{{ chart_type }}" class="plotly-chart"
             style="height: 400px; width: 100%;" data-chart='{{ chart_json | safe }}'>
           </div>
         </div>
@@ -196,7 +186,7 @@
             plotData.layout.paper_bgcolor = 'rgba(0,0,0,0)';
             plotData.layout.plot_bgcolor = 'rgba(0,0,0,0)';
             if (!webglAvailable) {
-              container.innerHTML = "<div class='p-4 text-center'><p class='fw-black'>3D RENDERING NOT SUPPORTED ON THIS DEVICE.</p><p class='small'>Please enable WebGL or use a modern browser.</p></div>";
+              container.innerHTML = "<div class='p-4 text-center'><p class='fw-semibold'>3D rendering is not supported on this device.</p><p class='small text-muted'>Please enable WebGL or use a modern browser.</p></div>";
               return;
             }
 
@@ -216,7 +206,7 @@
 
           } catch (e) {
             console.error("Error rendering chart:", e);
-            container.innerHTML = "<p class='p-3 fw-bold'>Failed to render 3D logic.</p>";
+            container.innerHTML = "<p class='p-3'>Failed to render chart.</p>";
           }
         });
       });

@@ -1,17 +1,17 @@
-# 📊 Data Studio 
+# 📊 Data Studio
 
-Data Studio is a high-performance web application designed for immersive data exploration. It allows users to upload complex datasets (CSV, Excel, JSON) and automatically transforms them into interactive 3D statistical models, providing AI-driven narrative insights through a premium Neo-Brutalist design system.
+Data Studio is a web application for quick data exploration. Upload a dataset (CSV, Excel, JSON) and get summary statistics, structure overviews, narrative insights, and interactive 3D charts — all wrapped in a clean, plain interface with dark mode support.
 
 ---
 
 ## 🚀 Key Features
 
-*   **Pro Authentication System**: Secure Email/Password login, OTP verification for registration, and robust password recovery powered by Supabase.
-*   **Immersive 3D Visualization**: Renders 3D Distribution, Trend, and Volumetric charts using a high-performance WebGL engine (Plotly).
-*   **AI-Driven Insights**: Automated narrative generation that tells the "story" behind your data.
-*   **Neo-Brutalist UI/UX**: High-contrast design featuring glassmorphism, smooth animations, and full dark mode support.
-*   **Multi-Format Data Engine**: Native support for `.csv`, `.xlsx`, `.xls`, and `.json` with ultra-fast C-based parsing.
-*   **Cloud Dataset Archival**: Non-blocking background synchronization with Supabase Storage for secure data persistence.
+*   **Simple Authentication**: Email/password login with bcrypt hashing and secure Flask sessions. Accounts activate immediately on signup.
+*   **3D Visualization**: Distribution, trend, and composition charts rendered with Plotly's WebGL engine.
+*   **Narrative Insights**: Automated max/min/avg and trend summaries for numeric columns.
+*   **Plain UI/UX**: Neutral palette with a blue accent, subtle borders, and full dark mode support.
+*   **Multi-Format Data Engine**: Native support for `.csv`, `.xlsx`, `.xls`, and `.json` with fast C-based parsing.
+*   **Cloud Dataset Archival**: Non-blocking background uploads to S3-compatible object storage (Neon Object Storage, R2, B2, or AWS S3).
 
 ---
 
@@ -20,12 +20,12 @@ Data Studio is a high-performance web application designed for immersive data ex
 | Layer | Technology |
 | :--- | :--- |
 | **Backend** | Flask (Python 3.12+), Flask-Compress, Gunicorn |
-| **Frontend** | Vite 7.3, Node.js, Jinja2, Bootstrap 5.3 |
+| **Frontend** | Jinja2, Bootstrap 5.3 |
 | **Data Processing** | Pandas, NumPy |
 | **Visualization** | Plotly (WebGL Engine) |
-| **Database & Auth** | Supabase (PostgreSQL & Auth) |
-| **Cloud Storage** | Supabase Storage API |
-| **Design System** | Custom Neo-Brutalist Tokens, CSS3 |
+| **Database & Auth** | Neon (PostgreSQL) + bcrypt |
+| **Object Storage** | S3-compatible API via boto3 |
+| **Design System** | Custom plain-theme CSS tokens |
 
 ---
 
@@ -34,26 +34,23 @@ Data Studio is a high-performance web application designed for immersive data ex
 ```text
 /
 ├── app.py              # Main Flask server (Routing & logic)
-├── utils/              # Calculation, Insights, and Viz engines
-├── static/             # CSS design tokens, Theme JS, and assets
+├── utils/              # Calculation, insights, and viz engines
+├── static/             # Plain-theme CSS and theme JS
 ├── templates/          # Jinja2 HTML templates (Auth, Dashboard, Settings)
-├── src/                # Vite source assets and JS modules
-├── supabase_setup.sql  # SQL schema for database configuration
-├── storage_setup.sql   # SQL for Supabase storage bucket policies
-├── requirements.txt    # Python backend dependencies
-└── package.json        # Frontend tooling dependencies
+├── uploads/            # Transient local copies of uploaded files
+├── neon_setup.sql      # SQL schema for the Neon database
+├── requirements.txt    # Python dependencies
+├── Procfile            # Cloud deployment entrypoint (gunicorn)
+└── .env                # Environment secrets and credentials
 ```
 
 ---
 
 ## ⚙️ Local Setup Instructions
 
-Follow these steps to get the project running on your local machine:
-
 ### 1. Prerequisites
 - **Python 3.12+** installed.
-- **Node.js** (Latest LTS) installed.
-- A **Supabase** account and project created.
+- A **Neon** project (PostgreSQL + Object Storage) created.
 
 ### 2. Clone the Repository
 ```bash
@@ -77,50 +74,37 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 4. Frontend Setup
-Install Node dependencies for Vite tooling:
-```bash
-npm install
-```
-
-### 5. Environment Configuration
+### 4. Environment Configuration
 Create a `.env` file in the root directory and populate it with your credentials:
 ```env
-SUPABASE_URL="your_supabase_project_url"
-SUPABASE_KEY="your_supabase_anon_key"
-SUPABASE_SECRET_KEY="your_supabase_service_role_key"
-SUPABASE_BUCKET="your_storage_bucket_name"
+DATABASE_URL="postgresql://user:password@host.neon.tech/dbname?sslmode=require"
+
+STORAGE_ENDPOINT="https://<branch-id>.storage.<region>.aws.neon.tech"
+STORAGE_ACCESS_KEY="nak_live_..."
+STORAGE_SECRET_KEY="nsk_live_..."
+STORAGE_BUCKET="data"
+STORAGE_REGION="ap-southeast-1"
+
 FLASK_SECRET_KEY="your_random_secret_key"
 ```
 
-### 6. Database & Storage Setup
-- Run the queries in `supabase_setup.sql` in your Supabase SQL Editor to set up the necessary tables and triggers.
-- Run the queries in `storage_setup.sql` to configure the storage bucket policies for file uploads.
+### 5. Database Setup
+Run the queries in `neon_setup.sql` against your Neon database (via the Neon SQL Editor or `psycopg2`) to create the `users` table and its `updated_at` trigger.
 
 ---
 
 ## 🏃 Running the Application
 
-1.  **Start the Backend**:
-    ```bash
-    python app.py
-    ```
-    The application will typically be available at `http://127.0.0.1:5000`.
+```bash
+python app.py
+```
 
-2.  **Start Vite (Development)**:
-    If you are modifying frontend assets in `src/`:
-    ```bash
-    npm run dev
-    ```
+The application will typically be available at `http://127.0.0.1:5000`.
 
----
-
-## 🎨 Design Philosophy
-Data Studio utilizes a **Neo-Brutalist** aesthetic characterized by:
-- **High Contrast**: Yellow and Black primary palette.
-- **Sharp Geometry**: Bold borders and distinct shadows.
-- **Dynamic Feedback**: Scale-up hover effects and heartbeat animations.
-- **Glassmorphism**: Subtle translucency on cards and navigation elements.
+For production:
+```bash
+gunicorn app:app --bind 0.0.0.0:$PORT
+```
 
 ---
 
