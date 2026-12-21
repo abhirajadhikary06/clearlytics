@@ -1,20 +1,12 @@
-"""Lightweight stage timing helpers used to profile the processing pipeline.
-
-Also configures the root logger once so both the Flask app and standalone
-scripts (smoke tests, benchmark) emit records through `logging`, not print().
-"""
+"""Lightweight stage timing helpers used to profile the processing pipeline."""
 from __future__ import annotations
 
 import logging
-import os
 import time
 from contextlib import contextmanager
 from typing import Dict, Optional
 
-logging.basicConfig(
-    level=os.getenv("LOG_LEVEL", "INFO").upper(),
-    format="%(asctime)s %(levelname)s %(name)s %(message)s",
-)
+from utils import logconf  # noqa: F401  (installs the root logging handler)
 
 logger = logging.getLogger("datastudio.timing")
 

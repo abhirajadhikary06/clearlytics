@@ -6,6 +6,8 @@ from typing import Optional
 
 import polars as pl
 
+from utils import logconf  # noqa: F401  (installs the root logging handler)
+
 logger = logging.getLogger("datastudio.loader")
 
 
