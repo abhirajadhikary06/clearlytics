@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sources — clearlytics</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -47,6 +48,7 @@
         <button type="button" class="theme-toggle" role="switch" aria-checked="false"
           aria-label="Toggle dark mode"></button>
         <a href="{{ url_for('index') }}" class="btn-ghost-pill">Upload</a>
+        <a href="{{ url_for('compare') }}" class="btn-ghost-pill">Compare</a>
         <a href="{{ url_for('settings') }}" class="btn-neo-outline">Settings</a>
       </div>
     </div>

@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% if is_authenticated %}Upload Dataset — clearlytics{% else %}clearlytics — Instant Analytics for Every Dataset{% endif %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -40,35 +41,11 @@
         <span>clearlytics</span>
       </a>
 
-      <!-- Auto-dismissing Toast Stack -->
-  {% with messages = get_flashed_messages(with_categories=true) %}
-  {% if messages %}
-  <div class="toast-stack" aria-live="polite" aria-atomic="true">
-    {% for category, message in messages %}
-    {% set t_type = 'danger' if category == 'danger' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' %}
-    <div class="flash-toast flash-toast-{{ t_type }}" role="status">
-      <span class="flash-toast-icon" aria-hidden="true">
-        {% if t_type == 'success' %}
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-        {% elif t_type == 'danger' %}
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-        {% else %}
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-        {% endif %}
-      </span>
-      <span class="flash-toast-msg">{{ message }}</span>
-      <button type="button" class="flash-toast-close" aria-label="Dismiss">&times;</button>
-      <span class="flash-toast-progress" aria-hidden="true"></span>
-    </div>
-    {% endfor %}
-  </div>
-  {% endif %}
-  {% endwith %}
-
   {% if is_authenticated %}
       <div class="lp-nav-links">
         <a href="/" class="lp-nav-link">Upload</a>
-        <a href="/sources" class="lp-nav-link">Sources</a>
+        <a href="{{ url_for('sources') }}" class="lp-nav-link">Sources</a>
+        <a href="{{ url_for('compare') }}" class="lp-nav-link">Compare</a>
         {% if session.get('last_filename') %}
         <a href="/dashboard" class="lp-nav-link">Dashboard</a>
         {% endif %}

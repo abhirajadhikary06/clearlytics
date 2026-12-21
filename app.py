@@ -42,6 +42,7 @@ from utils.timing import stage_timer, report_timings
 from utils.data_loader import load_dataset
 from utils.api import analysis_payload, normalize_preview_rows
 from utils.sources import SourceError, available_sources, load_source
+from utils.compare import compare_datasets
 from utils.analysis import (
     basic_statistics,
     column_overview,
@@ -270,6 +271,19 @@ def _remove_local_file(user_id: str | None, filename: str | None) -> None:
             os.remove(path)
         except Exception:
             pass
+
+
+def _list_user_datasets(user_id: str | None) -> list[str]:
+    """Return sorted filenames stored locally for this user."""
+    if not user_id:
+        return []
+    user_dir = UPLOAD_FOLDER / user_id
+    if not user_dir.is_dir():
+        return []
+    return sorted(
+        p.name for p in user_dir.iterdir()
+        if p.is_file() and allowed_file(p.name)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -684,6 +698,65 @@ def sources():
     except Exception as exc:
         flash(f"Error loading source: {exc}", "danger")
         return redirect(url_for("sources"))
+
+
+@app.route("/compare", methods=["GET", "POST"])
+@login_required
+def compare():
+    """Compare two authorized datasets or uploaded files side-by-side without mutation."""
+    user_id = session.get("user")
+    available = _list_user_datasets(user_id)
+
+    if request.method == "GET":
+        return render_template(
+            "compare.html",
+            available_datasets=available,
+            result=None,
+            selected_a=session.get("last_filename") or "",
+            selected_b="",
+        )
+
+    def _load_side(slot: str, label: str):
+        uploaded = request.files.get(f"file_{slot}")
+        if uploaded and uploaded.filename:
+            fname = secure_filename(uploaded.filename)
+            if not fname or not allowed_file(fname):
+                raise ValueError(f"Unsupported file type for {label}. Please upload a supported dataset.")
+            raw = uploaded.stream.read()
+            df = load_dataset(file_content=raw, filename=fname)
+            return df, fname
+
+        chosen = (request.form.get(f"existing_{slot}") or "").strip()
+        if chosen:
+            safe_name = secure_filename(chosen)
+            if safe_name != chosen or safe_name not in available:
+                raise ValueError(f"Selected file '{chosen}' for {label} was not found in your workspace.")
+            path = _local_path_for(user_id, safe_name)
+            df = load_dataset(file_path=str(path))
+            return df, safe_name
+
+        raise ValueError(f"Please choose a saved dataset or upload a file for {label}.")
+
+    try:
+        df_a, name_a = _load_side("a", "Dataset A (baseline)")
+        df_b, name_b = _load_side("b", "Dataset B (comparison)")
+        result = compare_datasets(df_a, df_b, name_a=name_a, name_b=name_b)
+        return render_template(
+            "compare.html",
+            available_datasets=available,
+            result=result,
+            selected_a=request.form.get("existing_a", ""),
+            selected_b=request.form.get("existing_b", ""),
+        )
+    except Exception as exc:
+        flash(f"Comparison failed: {exc}", "danger")
+        return render_template(
+            "compare.html",
+            available_datasets=available,
+            result=None,
+            selected_a=request.form.get("existing_a", ""),
+            selected_b=request.form.get("existing_b", ""),
+        ), 400
 
 
 @app.route("/new-file")

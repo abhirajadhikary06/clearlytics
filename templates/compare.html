@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Compare datasets — clearlytics</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script>
+    (function () {
+      if (localStorage.getItem('theme') === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+    })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+</head>
+
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb ambient-orb-1"></div>
+    <div class="ambient-orb ambient-orb-2"></div>
+    <div class="ambient-orb ambient-orb-3"></div>
+  </div>
+
+  <nav class="app-nav">
+    <div class="app-nav-inner">
+      <a class="app-brand" href="{{ url_for('index') }}">
+        <span class="app-brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="8" cy="8" r="4.1" />
+            <circle cx="16" cy="8" r="4.1" />
+            <circle cx="8" cy="16" r="4.1" />
+            <circle cx="16" cy="16" r="4.1" />
+          </svg>
+        </span>
+        <span>clearlytics</span>
+      </a>
+      <div class="app-nav-actions">
+        <button type="button" class="theme-toggle" role="switch" aria-checked="false"
+          aria-label="Toggle dark mode"></button>
+        <a href="{{ url_for('index') }}" class="btn-ghost-pill">Upload</a>
+        <a href="{{ url_for('sources') }}" class="btn-ghost-pill">Sources</a>
+        <a href="{{ url_for('settings') }}" class="btn-neo-outline">Settings</a>
+      </div>
+    </div>
+  </nav>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="toast-stack" aria-live="polite" aria-atomic="true">
+    {% for category, message in messages %}
+    {% set t_type = 'danger' if category == 'danger' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' %}
+    <div class="flash-toast flash-toast-{{ t_type }}" role="status">
+      <span class="flash-toast-icon" aria-hidden="true">
+        {% if t_type == 'success' %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        {% elif t_type == 'danger' %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        {% else %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        {% endif %}
+      </span>
+      <span class="flash-toast-msg">{{ message }}</span>
+      <button type="button" class="flash-toast-close" aria-label="Dismiss">&times;</button>
+      <span class="flash-toast-progress" aria-hidden="true"></span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+
+  <main class="cmp-shell">
+    <div class="dash-header mb-4">
+      <div>
+        <div class="auth-header-tag">Side-by-side diff</div>
+        <h1 class="hero-heading">Compare datasets</h1>
+        <p class="text-muted mb-0">Inspect schema changes, row/column deltas, numeric metric movement, and category shifts without modifying either source.</p>
+      </div>
+      {% if session.get('last_filename') %}
+      <a href="{{ url_for('dashboard') }}" class="btn-neo-outline">Active report</a>
+      {% endif %}
+    </div>
+
+    <!-- Dual Dataset Selector Form -->
+    <form method="post" action="{{ url_for('compare') }}" enctype="multipart/form-data" class="mb-4" id="compare-form">
+      <div class="cmp-selector-grid">
+        <div class="cmp-side-card">
+          <span class="cmp-side-badge cmp-side-badge-a">Baseline &middot; A</span>
+          {% if available_datasets %}
+          <div class="mb-3">
+            <label for="existing_a" class="form-label">Saved dataset</label>
+            <select id="existing_a" name="existing_a" class="form-control">
+              <option value="">Choose a saved file&hellip;</option>
+              {% for ds in available_datasets %}
+              <option value="{{ ds }}" {% if ds == selected_a %}selected{% endif %}>{{ ds }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% endif %}
+          <div>
+            <label for="file_a" class="form-label">{% if available_datasets %}Or upload file A{% else %}Upload baseline file (A){% endif %}</label>
+            <input id="file_a" type="file" name="file_a" class="form-control"
+              accept=".csv,.tsv,.json,.ndjson,.jsonl,.xlsx,.xls,.xlsb,.ods,.parquet,.avro,.arrow,.feather,.ipc">
+          </div>
+        </div>
+
+        <div class="cmp-side-card">
+          <span class="cmp-side-badge cmp-side-badge-b">Comparison &middot; B</span>
+          {% if available_datasets %}
+          <div class="mb-3">
+            <label for="existing_b" class="form-label">Saved dataset</label>
+            <select id="existing_b" name="existing_b" class="form-control">
+              <option value="">Choose a saved file&hellip;</option>
+              {% for ds in available_datasets %}
+              <option value="{{ ds }}" {% if ds == selected_b %}selected{% endif %}>{{ ds }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% endif %}
+          <div>
+            <label for="file_b" class="form-label">{% if available_datasets %}Or upload file B{% else %}Upload comparison file (B){% endif %}</label>
+            <input id="file_b" type="file" name="file_b" class="form-control"
+              accept=".csv,.tsv,.json,.ndjson,.jsonl,.xlsx,.xls,.xlsb,.ods,.parquet,.avro,.arrow,.feather,.ipc">
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-neo w-100 py-2">Compare datasets</button>
+    </form>
+
+    {% if result %}
+    <!-- Compatibility Banner -->
+    <div class="cmp-compat-banner cmp-compat-{{ result.summary.compatibility }}">
+      <strong style="text-transform: capitalize;">{{ result.summary.compatibility }} schema:</strong>
+      <span class="text-muted">{{ result.summary.compatibility_message }}</span>
+      <span class="ms-auto small text-muted">
+        <strong>{{ result.summary.name_a }}</strong> &rarr; <strong>{{ result.summary.name_b }}</strong>
+      </span>
+    </div>
+
+    {% if result.warnings %}
+    <div class="neo-box mb-4 py-3 px-4">
+      <div class="small fw-semibold mb-1">Notes &amp; edge cases</div>
+      <ul class="small text-muted mb-0 ps-3">
+        {% for w in result.warnings %}
+        <li>{{ w }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <!-- KPI Delta Strip -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <span class="stat-label">Rows (A &rarr; B)</span>
+          <span class="stat-value" style="font-size: 1.35rem;">{{ result.summary.rows_a }} &rarr; {{ result.summary.rows_b }}</span>
+          <div class="small mt-1 {% if result.summary.row_delta > 0 %}cmp-delta-pos{% elif result.summary.row_delta < 0 %}cmp-delta-neg{% else %}cmp-delta-zero{% endif %}">
+            {{ '%+d'|format(result.summary.row_delta) }}
+            {% if result.summary.row_pct_change is not none %}
+              ({{ '%+.2f'|format(result.summary.row_pct_change) }}%)
+            {% else %}
+              (N/A baseline)
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <span class="stat-label">Columns (A &rarr; B)</span>
+          <span class="stat-value" style="font-size: 1.35rem;">{{ result.summary.cols_a }} &rarr; {{ result.summary.cols_b }}</span>
+          <div class="small mt-1 {% if result.summary.col_delta > 0 %}cmp-delta-pos{% elif result.summary.col_delta < 0 %}cmp-delta-neg{% else %}cmp-delta-zero{% endif %}">
+            {{ '%+d'|format(result.summary.col_delta) }}
+            {% if result.summary.col_pct_change is not none %}
+              ({{ '%+.2f'|format(result.summary.col_pct_change) }}%)
+            {% else %}
+              (N/A baseline)
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <span class="stat-label">Shared columns</span>
+          <span class="stat-value" style="font-size: 1.35rem;">{{ result.schema.common|length }}</span>
+          <div class="small text-muted mt-1">{{ result.schema.type_changes|length }} type change(s)</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <span class="stat-label">Schema diff</span>
+          <span class="stat-value" style="font-size: 1.35rem;">+{{ result.schema.added|length }} / -{{ result.schema.removed|length }}</span>
+          <div class="small text-muted mt-1">added / removed</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Schema Differences -->
+    <div class="neo-box mb-4">
+      <div class="dash-section-head">
+        <h2 class="section-heading">Schema differences</h2>
+        <span class="small text-muted">Column names &amp; inferred types</span>
+      </div>
+      <div class="cmp-schema-grid">
+        <div class="cmp-schema-box">
+          <div class="small fw-semibold cmp-delta-pos">Added in B ({{ result.schema.added|length }})</div>
+          <div class="cmp-pill-list">
+            {% for col in result.schema.added %}
+            <span class="cmp-col-pill cmp-col-pill-add">+ {{ col.name }} <small>({{ col.dtype }})</small></span>
+            {% else %}
+            <span class="small text-muted">None</span>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="cmp-schema-box">
+          <div class="small fw-semibold cmp-delta-neg">Removed from A ({{ result.schema.removed|length }})</div>
+          <div class="cmp-pill-list">
+            {% for col in result.schema.removed %}
+            <span class="cmp-col-pill cmp-col-pill-rem">- {{ col.name }} <small>({{ col.dtype }})</small></span>
+            {% else %}
+            <span class="small text-muted">None</span>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="cmp-schema-box">
+          <div class="small fw-semibold" style="color: #d97706;">Type changes ({{ result.schema.type_changes|length }})</div>
+          <div class="cmp-pill-list">
+            {% for col in result.schema.type_changes %}
+            <span class="cmp-col-pill cmp-col-pill-chg">{{ col.name }}: {{ col.dtype_a }} &rarr; {{ col.dtype_b }}</span>
+            {% else %}
+            <span class="small text-muted">None</span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Numeric Metric Deltas -->
+    <div class="dash-section">
+      <div class="dash-section-head">
+        <h2 class="section-heading">Numeric metric deltas</h2>
+        <span class="small text-muted">Absolute &amp; percentage movement across shared numeric columns</span>
+      </div>
+      {% if result.numeric_metrics %}
+      <div class="table-container">
+        <table class="table table-hover">
+          <thead>
+            <tr>
+              <th>Column</th>
+              <th>Metric</th>
+              <th style="text-align: right;">Baseline (A)</th>
+              <th style="text-align: right;">Comparison (B)</th>
+              <th style="text-align: right;">&Delta; Absolute</th>
+              <th style="text-align: right;">&Delta; %</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for col in result.numeric_metrics %}
+              {% for m_name in ['mean', 'median', 'sum', 'min', 'max', 'std'] %}
+                {% set m = col.metrics[m_name] %}
+                <tr>
+                  <td><strong>{{ col.column }}</strong></td>
+                  <td><span class="insight-badge">{{ m_name }}</span></td>
+                  <td style="text-align: right;">{{ m.a if m.a is not none else 'N/A' }}</td>
+                  <td style="text-align: right;">{{ m.b if m.b is not none else 'N/A' }}</td>
+                  <td style="text-align: right;" class="{% if m.delta is not none and m.delta > 0 %}cmp-delta-pos{% elif m.delta is not none and m.delta < 0 %}cmp-delta-neg{% else %}cmp-delta-zero{% endif %}">
+                    {{ '%+.4g'|format(m.delta) if m.delta is not none else 'N/A' }}
+                  </td>
+                  <td style="text-align: right;" class="{% if m.pct_change is not none and m.pct_change > 0 %}cmp-delta-pos{% elif m.pct_change is not none and m.pct_change < 0 %}cmp-delta-neg{% else %}cmp-delta-zero{% endif %}">
+                    {% if m.status == 'ok' and m.pct_change is not none %}
+                      {{ '%+.2f'|format(m.pct_change) }}%
+                    {% elif m.status == 'zero_baseline' %}
+                      N/A (0 base)
+                    {% else %}
+                      N/A
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="neo-box text-muted small">No shared numeric columns were found to compare metrics.</div>
+      {% endif %}
+    </div>
+
+    <!-- Category Distribution Changes -->
+    <div class="dash-section">
+      <div class="dash-section-head">
+        <h2 class="section-heading">Category distribution changes</h2>
+        <span class="small text-muted">Side-by-side counts &amp; share shifts</span>
+      </div>
+      {% if result.category_distributions %}
+      <div class="row g-4">
+        {% for cat in result.category_distributions %}
+        <div class="col-12 col-xl-6">
+          <div class="modern-chart-card">
+            <div class="modern-chart-head">
+              <div>
+                <div class="modern-chart-meta">
+                  <span class="chart-type-badge">Distribution diff</span>
+                </div>
+                <h3 class="modern-chart-title">{{ cat.column }}</h3>
+              </div>
+              <span class="small text-muted">{{ cat.unique_a }} &rarr; {{ cat.unique_b }} unique</span>
+            </div>
+            <div class="echarts-box cmp-cat-chart"
+              id="cmp-chart-{{ loop.index }}"
+              data-labels="{{ cat.labels | tojson }}"
+              data-a="{{ cat.series_a | tojson }}"
+              data-b="{{ cat.series_b | tojson }}"
+              data-name-a="{{ result.summary.name_a }}"
+              data-name-b="{{ result.summary.name_b }}"></div>
+            <div class="table-container mt-3" style="max-height: 220px;">
+              <table class="table table-sm mb-0">
+                <thead>
+                  <tr>
+                    <th>Value</th>
+                    <th style="text-align: right;">A</th>
+                    <th style="text-align: right;">B</th>
+                    <th style="text-align: right;">&Delta; Count</th>
+                    <th style="text-align: right;">Share Shift</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for r in cat.rows %}
+                  <tr>
+                    <td>{{ r.label }}</td>
+                    <td style="text-align: right;">{{ r.count_a }} {% if r.pct_a is not none %}<small class="text-muted">({{ r.pct_a }}%)</small>{% endif %}</td>
+                    <td style="text-align: right;">{{ r.count_b }} {% if r.pct_b is not none %}<small class="text-muted">({{ r.pct_b }}%)</small>{% endif %}</td>
+                    <td style="text-align: right;" class="{% if r.count_delta > 0 %}cmp-delta-pos{% elif r.count_delta < 0 %}cmp-delta-neg{% else %}cmp-delta-zero{% endif %}">{{ '%+d'|format(r.count_delta) }}</td>
+                    <td style="text-align: right;" class="{% if r.pp_delta is not none and r.pp_delta > 0 %}cmp-delta-pos{% elif r.pp_delta is not none and r.pp_delta < 0 %}cmp-delta-neg{% else %}cmp-delta-zero{% endif %}">
+                      {{ '%+.2f pp'|format(r.pp_delta) if r.pp_delta is not none else 'N/A' }}
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="neo-box text-muted small">No shared low-cardinality categorical columns were found to compare distributions.</div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </main>
+
+  <div id="loading-overlay">
+    <div class="loader-box">
+      <div class="loader-spinner"></div>
+      <div class="loader-text">Comparing datasets&hellip;</div>
+      <div class="small text-muted mt-2">Checking schemas, metrics, and distributions</div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    <div class="app-footer-inner">
+      <span>clearlytics &mdash; Modern dataset analytics</span>
+      <div class="app-footer-links">
+        <a href="{{ url_for('index') }}">Upload</a>
+        <a href="{{ url_for('sources') }}">Sources</a>
+        <a href="{{ url_for('settings') }}">Settings</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  <script>
+    const cmpForm = document.getElementById('compare-form');
+    const overlay = document.getElementById('loading-overlay');
+    if (cmpForm && overlay) {
+      cmpForm.addEventListener('submit', () => { overlay.style.display = 'flex'; });
+    }
+
+    (function () {
+      const instances = [];
+
+      function renderCompareCharts() {
+        if (typeof echarts === 'undefined') return;
+        const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const text = dark ? '#cbd5e1' : '#475569';
+        const muted = dark ? '#8b94a5' : '#64748b';
+        const grid = dark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.06)';
+        const axis = dark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.14)';
+
+        document.querySelectorAll('.cmp-cat-chart').forEach(el => {
+          const labels = JSON.parse(el.getAttribute('data-labels') || '[]');
+          const dataA = JSON.parse(el.getAttribute('data-a') || '[]');
+          const dataB = JSON.parse(el.getAttribute('data-b') || '[]');
+          const nameA = el.getAttribute('data-name-a') || 'Dataset A';
+          const nameB = el.getAttribute('data-name-b') || 'Dataset B';
+
+          let inst = echarts.getInstanceByDom(el);
+          if (!inst) {
+            inst = echarts.init(el, null, { renderer: 'canvas' });
+            instances.push(inst);
+          }
+          inst.setOption({
+            animationDuration: 550,
+            tooltip: {
+              trigger: 'axis',
+              axisPointer: { type: 'shadow' },
+              backgroundColor: dark ? 'rgba(21,26,35,0.96)' : 'rgba(255,255,255,0.96)',
+              borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.1)',
+              textStyle: { color: dark ? '#f3f4f6' : '#0f1115', fontSize: 12, fontFamily: 'Inter, sans-serif' }
+            },
+            legend: {
+              top: 0, right: 0, icon: 'circle', itemWidth: 8, itemHeight: 8,
+              textStyle: { color: text, fontSize: 11, fontFamily: 'Inter, sans-serif' }
+            },
+            grid: { top: 32, right: 12, bottom: 38, left: 42 },
+            xAxis: {
+              type: 'category', data: labels,
+              axisLine: { lineStyle: { color: axis } },
+              axisLabel: { color: muted, fontSize: 11, rotate: labels.length > 6 ? 20 : 0 },
+              axisTick: { show: false }
+            },
+            yAxis: {
+              type: 'value',
+              splitLine: { lineStyle: { color: grid, type: 'dashed' } },
+              axisLabel: { color: muted, fontSize: 11 }
+            },
+            series: [
+              { name: nameA, type: 'bar', data: dataA, barMaxWidth: 26, itemStyle: { color: '#3b82f6', borderRadius: [6, 6, 0, 0] } },
+              { name: nameB, type: 'bar', data: dataB, barMaxWidth: 26, itemStyle: { color: '#10b981', borderRadius: [6, 6, 0, 0] } }
+            ]
+          }, true);
+          requestAnimationFrame(() => inst.resize());
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', renderCompareCharts);
+      window.addEventListener('clearlytics:themechange', renderCompareCharts);
+      window.addEventListener('resize', () => instances.forEach(i => i.resize()));
+    })();
+  </script>
+</body>
+
+</html>
