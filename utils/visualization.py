@@ -11,6 +11,7 @@ FONT_STACK = "Arial, Helvetica, sans-serif"
 PALETTE = ["#2563eb", "#60a5fa", "#93c5fd", "#1e40af", "#64748b", "#94a3b8", "#7c3aed", "#0891b2"]
 
 MAX_HISTOGRAMS = 3
+HISTOGRAM_SAMPLE = 50_000
 MAX_BOX_COLUMNS = 5
 PIE_MAX_UNIQUE = 8
 BAR_MAX_UNIQUE = 30
@@ -115,17 +116,23 @@ def _chart_histograms(p: _Profile):
         values = p.df.get_column(col).drop_nulls()
         if values.is_empty():
             continue
+        values_np = values.to_numpy()
+        title_suffix = ""
+        if len(values_np) > HISTOGRAM_SAMPLE:
+            # Cap serialization cost: deterministic sample, bins are approximate
+            values_np = _sample_numpy(values_np, HISTOGRAM_SAMPLE)
+            title_suffix = " (approximate bins, 50k sample)"
         fig = go.Figure()
         fig.add_trace(go.Histogram(
-            x=values.to_numpy(),
+            x=values_np,
             marker=dict(color=PALETTE[0], line=dict(color="#FFFFFF", width=0.5)),
             opacity=0.9,
             name=col,
         ))
-        fig.update_layout(**_layout(f"Distribution of {col}"))
+        fig.update_layout(**_layout(f"Distribution of {col}{title_suffix}"))
         fig.update_xaxes(title_text=col)
         fig.update_yaxes(title_text="count")
-        out.append((_slug("hist", col), f"Distribution of {col}", fig))
+        out.append((_slug("hist", col), f"Distribution of {col}{title_suffix}", fig))
     return out
 
 

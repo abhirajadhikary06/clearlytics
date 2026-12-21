@@ -1,4 +1,5 @@
 import os
+import shutil
 import threading
 import time
 from datetime import timedelta
@@ -172,6 +173,78 @@ def storage_download(object_key: str) -> bytes | None:
         return None
 
 
+def storage_delete(user_id: str, filename: str | None = None) -> bool:
+    """
+    Delete cloud artifacts for a user.
+
+    - filename given: removes that single object (user_id/filename)
+    - filename None : removes every object under the user_id/ prefix
+    Returns True if anything was deleted, False when unconfigured/absent.
+    """
+    if not (STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY):
+        return False
+    try:
+        s3 = get_s3()
+        if filename:
+            s3.delete_object(Bucket=STORAGE_BUCKET, Key=f"{user_id}/{filename}")
+            print(f"DEBUG: Storage object deleted — {user_id}/{filename}")
+            return True
+
+        prefix = f"{user_id}/"
+        deleted_any = False
+        token = None
+        while True:
+            kwargs = dict(Bucket=STORAGE_BUCKET, Prefix=prefix)
+            if token:
+                kwargs["ContinuationToken"] = token
+            resp = s3.list_objects_v2(**kwargs)
+            objects = [{"Key": o["Key"]} for o in resp.get("Contents", [])]
+            for i in range(0, len(objects), 1000):
+                batch = objects[i:i + 1000]
+                s3.delete_objects(
+                    Bucket=STORAGE_BUCKET,
+                    Delete={"Objects": batch, "Quiet": True},
+                )
+                deleted_any = True
+            if not resp.get("IsTruncated"):
+                break
+            token = resp.get("NextContinuationToken")
+        if deleted_any:
+            print(f"DEBUG: Storage prefix deleted — {prefix}")
+        return deleted_any
+    except ClientError as err:
+        print(f"DEBUG: Storage delete failed for '{user_id}': {_classify_storage_error(err)}")
+        return False
+
+
+# ---------------------------------------------------------------------------
+# Per-user local upload layout
+# ---------------------------------------------------------------------------
+# Local copies mirror the storage object layout: uploads/<user_id>/<filename>.
+# A shared flat directory let concurrent users clobber each other's files.
+
+def _user_upload_dir(user_id: str):
+    user_dir = UPLOAD_FOLDER / user_id
+    user_dir.mkdir(parents=True, exist_ok=True)
+    return user_dir
+
+
+def _local_path_for(user_id: str, filename: str):
+    return _user_upload_dir(user_id) / filename
+
+
+def _remove_local_file(user_id: str | None, filename: str | None) -> None:
+    """Delete one user-scoped local upload (never touches other users' files)."""
+    if not (user_id and filename):
+        return
+    path = UPLOAD_FOLDER / user_id / filename
+    if path.exists():
+        try:
+            os.remove(path)
+        except Exception:
+            pass
+
+
 # ---------------------------------------------------------------------------
 # Auth helpers
 # ---------------------------------------------------------------------------
@@ -281,14 +354,11 @@ def signup():
 
 @app.route("/logout")
 def logout():
+    user_id = session.get("user")
     filename = session.get("last_filename")
-    if filename:
-        local_path = UPLOAD_FOLDER / filename
-        if local_path.exists():
-            try:
-                os.remove(local_path)
-            except Exception:
-                pass
+    if filename and user_id:
+        _remove_local_file(user_id, filename)
+        storage_delete(user_id, filename)
     session.clear()
     flash("Logged out successfully.", "success")
     return redirect(url_for("login"))
@@ -305,6 +375,11 @@ def settings():
 def delete_account():
     user_id = session.get("user")
     try:
+        # Cloud copies must never outlive the account
+        storage_delete(user_id)
+        # Local per-user directory goes too
+        shutil.rmtree(UPLOAD_FOLDER / user_id, ignore_errors=True)
+
         conn = get_db()
         with conn.cursor() as cur:
             cur.execute("DELETE FROM users WHERE id = %s", (user_id,))
@@ -336,18 +411,15 @@ def index():
             return redirect(url_for("index"))
 
         try:
+            # Replace previous dataset (local copy + cloud object) for this user only
             old_filename = session.get("last_filename")
             if old_filename:
-                old_path = UPLOAD_FOLDER / old_filename
-                if old_path.exists():
-                    try:
-                        os.remove(old_path)
-                    except Exception:
-                        pass
+                _remove_local_file(session.get("user"), old_filename)
+                storage_delete(session.get("user"), old_filename)
 
             file_bytes = file.read()
             filename   = secure_filename(file.filename)
-            local_path = UPLOAD_FOLDER / filename
+            local_path = _local_path_for(session.get("user"), filename)
 
             with open(local_path, "wb") as fh:
                 fh.write(file_bytes)
@@ -380,7 +452,7 @@ def dashboard():
         flash("No active session found. Please upload a file.", "warning")
         return redirect(url_for("index"))
 
-    local_path = UPLOAD_FOLDER / filename
+    local_path = _local_path_for(session.get("user"), filename)
 
     if not local_path.exists():
         user_id    = session.get("user", "anonymous")
@@ -430,14 +502,11 @@ def dashboard():
 @app.route("/new-file")
 @login_required
 def new_file():
+    user_id = session.get("user")
     filename = session.get("last_filename")
     if filename:
-        local_path = UPLOAD_FOLDER / filename
-        if local_path.exists():
-            try:
-                os.remove(local_path)
-            except Exception:
-                pass
+        _remove_local_file(user_id, filename)
+        storage_delete(user_id, filename)
     session.pop("last_filename", None)
     return redirect(url_for("index"))
 
