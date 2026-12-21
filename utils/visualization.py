@@ -11,7 +11,8 @@ FONT_STACK = "Arial, Helvetica, sans-serif"
 PALETTE = ["#2563eb", "#60a5fa", "#93c5fd", "#1e40af", "#64748b", "#94a3b8", "#7c3aed", "#0891b2"]
 
 MAX_HISTOGRAMS = 3
-HISTOGRAM_SAMPLE = 50_000
+CORR_SAMPLE = 50_000
+HISTOGRAM_SAMPLE = 25_000
 MAX_BOX_COLUMNS = 5
 PIE_MAX_UNIQUE = 8
 BAR_MAX_UNIQUE = 30
@@ -59,6 +60,7 @@ class _Profile:
         self.temporal_cols: List[str] = []
         self.string_cols: List[str] = []
         self.cardinality: Dict[str, int] = {}
+        self._corr_cache: Dict[tuple, np.ndarray | None] = {}
 
         for name, dtype in df.schema.items():
             if dtype.is_numeric():
@@ -77,14 +79,23 @@ class _Profile:
             if 1 < self.cardinality.get(c, 0) <= limit
         ]
 
+    def corr_matrix(self, cols: List[str]) -> np.ndarray | None:
+        """Cached pairwise correlation matrix for the given columns."""
+        key = tuple(cols)
+        if key not in self._corr_cache:
+            self._corr_cache[key] = _corr_matrix(self.df, cols)
+        return self._corr_cache[key]
+
 
 def _corr_matrix(df: pl.DataFrame, cols: List[str]) -> np.ndarray | None:
+    """Vectorized Pearson correlation; large frames use a deterministic sample."""
     sub = df.select(cols).drop_nulls()
     if sub.height < 3:
         return None
-    arr = sub.to_numpy()
+    if sub.height > CORR_SAMPLE:
+        sub = sub.sample(n=CORR_SAMPLE, seed=7)
     try:
-        corr = np.corrcoef(arr.T)
+        corr = np.corrcoef(sub.to_numpy().T)
     except ValueError:
         return None
     return np.nan_to_num(corr, nan=0.0)
@@ -121,7 +132,7 @@ def _chart_histograms(p: _Profile):
         if len(values_np) > HISTOGRAM_SAMPLE:
             # Cap serialization cost: deterministic sample, bins are approximate
             values_np = _sample_numpy(values_np, HISTOGRAM_SAMPLE)
-            title_suffix = " (approximate bins, 50k sample)"
+            title_suffix = f" (approximate bins, {HISTOGRAM_SAMPLE // 1000}k sample)"
         fig = go.Figure()
         fig.add_trace(go.Histogram(
             x=values_np,
@@ -143,7 +154,7 @@ def _chart_box(p: _Profile):
     fig = go.Figure()
     for i, col in enumerate(cols):
         col_values = p.df.get_column(col).drop_nulls().to_numpy()
-        col_values = _sample_numpy(col_values, 20_000, seed=i)
+        col_values = _sample_numpy(col_values, 10_000, seed=i)
         fig.add_trace(go.Box(
             y=col_values,
             name=col,
@@ -158,7 +169,7 @@ def _chart_correlation_heatmap(p: _Profile):
     cols = p.numeric_cols
     if len(cols) < 2:
         return None
-    corr = _corr_matrix(p.df, cols)
+    corr = p.corr_matrix(cols)
     if corr is None:
         return None
     fig = go.Figure()
@@ -172,15 +183,14 @@ def _chart_correlation_heatmap(p: _Profile):
         text=[[f"{corr[i, j]:.2f}" for j in range(len(cols))] for i in range(len(cols))],
         texttemplate="%{text}",
     ))
-    fig.update_layout(**_layout("Correlation heatmap"))
+    fig.update_layout(**_layout("Correlation heatmap (50k sample)" if p.rows > CORR_SAMPLE else "Correlation heatmap"))
     return [(_slug("corr", "heatmap"), "Correlation heatmap", fig)]
-
 
 def _chart_scatter_pair(p: _Profile):
     cols = p.numeric_cols
     if len(cols) < 2:
         return None
-    corr = _corr_matrix(p.df, cols)
+    corr = p.corr_matrix(cols)
     if corr is None:
         return None
     best = _best_pair(corr, cols)

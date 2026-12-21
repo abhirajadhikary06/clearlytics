@@ -1,9 +1,12 @@
 import io
+import logging
 import os
 import time
 from typing import Optional
 
 import polars as pl
+
+logger = logging.getLogger("datastudio.loader")
 
 
 def _resolve_source(
@@ -70,7 +73,7 @@ def load_dataset(
     else:
         raise ValueError(f"Unsupported file type: {ext}")
 
-    print(f"TIMING | polars load ({ext}): {(time.perf_counter() - start) * 1000:.1f} ms")
+    logger.info("TIMING | polars load (%s): %.1f ms", ext, (time.perf_counter() - start) * 1000)
 
     if df.height == 0:
         raise ValueError("The uploaded file appears to be empty.")

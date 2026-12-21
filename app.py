@@ -8,6 +8,7 @@ from pathlib import Path
 
 import bcrypt
 import boto3
+import boto3.s3.transfer
 import psycopg2
 import psycopg2.extras
 from botocore.exceptions import ClientError
@@ -16,6 +17,7 @@ from botocore.exceptions import ClientError
 from flask import (
     Flask,
     flash,
+    g,
     redirect,
     render_template,
     request,
@@ -43,6 +45,16 @@ from utils.visualization import create_charts
 # Config
 # ---------------------------------------------------------------------------
 load_dotenv(override=True)
+
+# ---------------------------------------------------------------------------
+# Logging (all app-level output goes through here, never print())
+# ---------------------------------------------------------------------------
+# Root handler/format is configured in utils.timing on import; here we pick
+# the level and create the app-scoped logger.
+import logging
+
+logger = logging.getLogger("datastudio.app")
+logger.setLevel(os.getenv("LOG_LEVEL", "INFO").upper())
 
 BASE_DIR = Path(__file__).resolve().parent
 UPLOAD_FOLDER = BASE_DIR / "uploads"
@@ -141,22 +153,28 @@ def _classify_storage_error(err: ClientError) -> str:
     return f"Storage error ({code}): {err}"
 
 
-def storage_upload(file_bytes: bytes, object_key: str) -> bool:
+def storage_upload(local_path: str, object_key: str) -> bool:
+    """
+    Stream a local file to object storage. Never loads the file into memory:
+    boto3 upload_fileobj uses multipart transfer for large payloads.
+    Returns True on success.
+    """
     if not (STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY):
-        print("DEBUG: Object storage not configured — skipping upload.")
+        logger.info("Storage not configured — skipping upload.")
         return False
+    transfer_config = boto3.s3.transfer.TransferConfig(
+        multipart_threshold=8 * 1024 * 1024,
+        multipart_chunksize=8 * 1024 * 1024,
+        max_concurrency=4,
+    )
     for attempt in range(1, 4):
         try:
-            get_s3().put_object(
-                Bucket=STORAGE_BUCKET,
-                Key=object_key,
-                Body=file_bytes,
-                ContentType="application/octet-stream",
-            )
-            print(f"DEBUG: ✅ Storage upload OK — {object_key}")
+            with open(local_path, "rb") as fh:
+                get_s3().upload_fileobj(fh, STORAGE_BUCKET, object_key, Config=transfer_config)
+            logger.info("Storage upload OK — %s", object_key)
             return True
         except ClientError as err:
-            print(f"DEBUG: ❌ Upload attempt {attempt}/3 failed: {_classify_storage_error(err)}")
+            logger.warning("Storage upload attempt %d/3 failed: %s", attempt, _classify_storage_error(err))
             if attempt < 3:
                 time.sleep(2 ** (attempt - 1))
     return False
@@ -169,7 +187,7 @@ def storage_download(object_key: str) -> bytes | None:
         resp = get_s3().get_object(Bucket=STORAGE_BUCKET, Key=object_key)
         return resp["Body"].read()
     except ClientError as err:
-        print(f"DEBUG: Storage download failed for '{object_key}': {_classify_storage_error(err)}")
+        logger.warning("Storage download failed for '%s': %s", object_key, _classify_storage_error(err))
         return None
 
 
@@ -187,7 +205,7 @@ def storage_delete(user_id: str, filename: str | None = None) -> bool:
         s3 = get_s3()
         if filename:
             s3.delete_object(Bucket=STORAGE_BUCKET, Key=f"{user_id}/{filename}")
-            print(f"DEBUG: Storage object deleted — {user_id}/{filename}")
+            logger.info("Storage object deleted — %s/%s", user_id, filename)
             return True
 
         prefix = f"{user_id}/"
@@ -210,10 +228,10 @@ def storage_delete(user_id: str, filename: str | None = None) -> bool:
                 break
             token = resp.get("NextContinuationToken")
         if deleted_any:
-            print(f"DEBUG: Storage prefix deleted — {prefix}")
+            logger.info("Storage prefix deleted — %s", prefix)
         return deleted_any
     except ClientError as err:
-        print(f"DEBUG: Storage delete failed for '{user_id}': {_classify_storage_error(err)}")
+        logger.warning("Storage delete failed for '%s': %s", user_id, _classify_storage_error(err))
         return False
 
 
@@ -264,6 +282,30 @@ Compress(app)
 app.config["UPLOAD_FOLDER"] = str(UPLOAD_FOLDER)
 app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY", "change-this-secret-key")
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=365)
+# Upload size cap; oversized requests are rejected before the handler runs
+app.config["MAX_CONTENT_LENGTH"] = int(os.getenv("MAX_UPLOAD_MB", "100")) * 1024 * 1024
+
+
+@app.errorhandler(413)
+def upload_too_large(_err):
+    max_mb = app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
+    flash(f"That file is too large. The maximum upload size is {max_mb} MB.", "danger")
+    return redirect(url_for("index"))
+
+
+# --- Request access log -----------------------------------------------------
+
+@app.before_request
+def _mark_request_start():
+    g._req_start = time.perf_counter()
+
+
+@app.after_request
+def _log_request(response):
+    duration_ms = (time.perf_counter() - g.get("_req_start", time.perf_counter())) * 1000
+    log = logger.debug if request.path.startswith("/static/") else logger.info
+    log("%s %s -> %s (%.1f ms)", request.method, request.path, response.status_code, duration_ms)
+    return response
 
 
 def login_required(f):
@@ -417,21 +459,26 @@ def index():
                 _remove_local_file(session.get("user"), old_filename)
                 storage_delete(session.get("user"), old_filename)
 
-            file_bytes = file.read()
             filename   = secure_filename(file.filename)
             local_path = _local_path_for(session.get("user"), filename)
 
-            with open(local_path, "wb") as fh:
-                fh.write(file_bytes)
+            # Stream the upload to disk in chunks — request memory stays flat
+            local_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(local_path, "wb") as out:
+                while True:
+                    chunk = file.stream.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    out.write(chunk)
 
             session["last_filename"] = filename
 
-            # Upload to object storage in background
+            # Stream to object storage in the background (multipart for large files)
             user_id    = session.get("user", "anonymous")
             object_key = f"{user_id}/{filename}"
             threading.Thread(
                 target=storage_upload,
-                args=(file_bytes, object_key),
+                args=(str(local_path), object_key),
                 daemon=False,
             ).start()
 
@@ -513,7 +560,25 @@ def new_file():
 
 @app.route("/health")
 def health():
-    return {"status": "ok", "service": "data-studio"}
+    """Service health including a real database round-trip (SELECT 1)."""
+    payload = {"status": "ok", "service": "data-studio", "storage_probe": "/health/storage"}
+
+    if not DATABASE_URL:
+        payload.update(status="degraded", database="unconfigured")
+        return payload, 503
+
+    try:
+        conn = psycopg2.connect(DATABASE_URL, connect_timeout=3)
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1")
+            cur.fetchone()
+        conn.close()
+        payload["database"] = "ok"
+        return payload, 200
+    except Exception as err:
+        logger.warning("Health DB probe failed: %s", err)
+        payload.update(status="degraded", database="error", database_detail=str(err)[:300])
+        return payload, 503
 
 
 @app.route("/health/storage")
