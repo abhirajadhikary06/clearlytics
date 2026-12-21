@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Saved analyses — clearlytics</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script>
+    (function () {
+      if (localStorage.getItem('theme') === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+    })();
+  </script>
+</head>
+
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb ambient-orb-1"></div>
+    <div class="ambient-orb ambient-orb-2"></div>
+    <div class="ambient-orb ambient-orb-3"></div>
+  </div>
+
+  <nav class="app-nav">
+    <div class="app-nav-inner">
+      <a class="app-brand" href="{{ url_for('index') }}">
+        <span class="app-brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="8" cy="8" r="4.1" />
+            <circle cx="16" cy="8" r="4.1" />
+            <circle cx="8" cy="16" r="4.1" />
+            <circle cx="16" cy="16" r="4.1" />
+          </svg>
+        </span>
+        <span>clearlytics</span>
+      </a>
+      <div class="app-nav-actions">
+        <button type="button" class="theme-toggle" role="switch" aria-checked="false"
+          aria-label="Toggle dark mode"></button>
+        <a href="{{ url_for('index') }}" class="btn-ghost-pill">Upload</a>
+        <a href="{{ url_for('sources') }}" class="btn-ghost-pill">Sources</a>
+        <a href="{{ url_for('compare') }}" class="btn-ghost-pill">Compare</a>
+        <a href="{{ url_for('settings') }}" class="btn-neo-outline">Settings</a>
+      </div>
+    </div>
+  </nav>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="toast-stack" aria-live="polite" aria-atomic="true">
+    {% for category, message in messages %}
+    {% set t_type = 'danger' if category == 'danger' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' %}
+    <div class="flash-toast flash-toast-{{ t_type }}" role="status">
+      <span class="flash-toast-icon" aria-hidden="true">
+        {% if t_type == 'success' %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        {% elif t_type == 'danger' %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        {% else %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        {% endif %}
+      </span>
+      <span class="flash-toast-msg">{{ message }}</span>
+      <button type="button" class="flash-toast-close" aria-label="Dismiss">&times;</button>
+      <span class="flash-toast-progress" aria-hidden="true"></span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+
+  <main class="dash-container" style="max-width: 960px;">
+    <div class="dash-header mb-4">
+      <div>
+        <div class="auth-header-tag">Saved workspace</div>
+        <h1 class="hero-heading">Saved analyses</h1>
+        <p class="text-muted mb-0">Reopen snapshots, export HTML/CSV reports, and manage private share links.</p>
+      </div>
+      {% if session.get('last_filename') %}
+      <a href="{{ url_for('dashboard') }}" class="btn-neo">Back to dashboard</a>
+      {% else %}
+      <a href="{{ url_for('index') }}" class="btn-neo">Upload dataset</a>
+      {% endif %}
+    </div>
+
+    {% if session.get('last_filename') %}
+    <form method="post" action="{{ url_for('save_report') }}" class="neo-box mb-4 d-flex gap-2 flex-wrap align-items-center py-3">
+      <input type="text" name="name" class="form-control flex-grow-1" style="min-width: 220px;"
+        placeholder="Save current '{{ session.get('last_filename') }}' analysis as..." required aria-label="Analysis name">
+      <button type="submit" class="btn-neo">Save current analysis</button>
+    </form>
+    {% endif %}
+
+    {% if reports %}
+    <div class="d-flex flex-column gap-3">
+      {% for r in reports %}
+      <div class="neo-box p-4">
+        <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-3">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+              <h2 class="section-heading">{{ r.name }}</h2>
+              {% if r.is_shared %}
+              <span class="chart-type-badge" style="background: var(--green-soft); color: var(--green);">Shared</span>
+              {% else %}
+              <span class="insight-badge">Private</span>
+              {% endif %}
+            </div>
+            <div class="small text-muted">
+              <strong>{{ r.filename }}</strong> &middot; {{ r.row_count }} rows &middot; {{ r.column_count }} columns
+              {% if r.quality_summary and r.quality_summary.quality_score is defined %}
+              &middot; Quality: <strong>{{ r.quality_summary.quality_score }}/100</strong>
+              {% endif %}
+              &middot; Saved {{ r.updated_at }}
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('open_report', analysis_id=r.id) }}" class="btn-neo py-1 px-3">Open</a>
+            <a href="{{ url_for('export_report', analysis_id=r.id, fmt='html') }}" class="btn-neo-outline py-1 px-3">Export HTML</a>
+            <a href="{{ url_for('export_report', analysis_id=r.id, fmt='csv') }}" class="btn-neo-outline py-1 px-3">Export CSV</a>
+          </div>
+        </div>
+
+        {% if r.is_shared and r.share_token %}
+        <div class="d-flex align-items-center gap-2 flex-wrap mb-3 p-2 rounded-3" style="background: var(--bg-surface); border: 1px solid var(--border-color);">
+          <code class="small flex-grow-1 text-truncate" id="share-url-{{ r.id }}">{{ url_for('view_shared_report', token=r.share_token, _external=True) }}</code>
+          <button type="button" class="btn-ghost-pill py-1 px-2 small" onclick="navigator.clipboard.writeText(document.getElementById('share-url-{{ r.id }}').textContent.trim())">Copy link</button>
+          <a href="{{ url_for('view_shared_report', token=r.share_token) }}" target="_blank" class="btn-ghost-pill py-1 px-2 small">Preview</a>
+        </div>
+        {% endif %}
+
+        <div class="d-flex flex-wrap align-items-center gap-2 pt-2" style="border-top: 1px solid var(--border-color);">
+          <form method="post" action="{{ url_for('rename_report', analysis_id=r.id) }}" class="d-flex gap-2 flex-grow-1" style="max-width: 340px;">
+            <input type="text" name="name" class="form-control form-control-sm" value="{{ r.name }}" aria-label="Rename analysis">
+            <button type="submit" class="btn-ghost-pill py-1 px-3">Rename</button>
+          </form>
+
+          <div class="d-flex gap-2 ms-auto">
+            {% if r.is_shared %}
+            <form method="post" action="{{ url_for('revoke_report', analysis_id=r.id) }}" class="m-0">
+              <button type="submit" class="btn-neo-outline py-1 px-3">Revoke link</button>
+            </form>
+            {% else %}
+            <form method="post" action="{{ url_for('share_report', analysis_id=r.id) }}" class="m-0">
+              <button type="submit" class="btn-neo-outline py-1 px-3">Create share link</button>
+            </form>
+            {% endif %}
+
+            <form method="post" action="{{ url_for('delete_report', analysis_id=r.id) }}" class="m-0"
+              onsubmit="return confirm('Delete this saved analysis?');">
+              <button type="submit" class="btn-danger-soft py-1 px-3">Delete</button>
+            </form>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="neo-box text-center py-5">
+      <p class="fw-semibold mb-1">No saved analyses yet</p>
+      <p class="small text-muted mb-3">Open a dataset dashboard and save a snapshot to revisit, export, or share it anytime.</p>
+      <a href="{{ url_for('index') }}" class="btn-neo">Upload a dataset</a>
+    </div>
+    {% endif %}
+  </main>
+
+  <footer class="app-footer">
+    <div class="app-footer-inner">
+      <span>clearlytics &mdash; Modern dataset analytics</span>
+      <div class="app-footer-links">
+        <a href="{{ url_for('index') }}">Upload</a>
+        <a href="{{ url_for('sources') }}">Sources</a>
+        <a href="{{ url_for('compare') }}">Compare</a>
+        <a href="{{ url_for('settings') }}">Settings</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</body>
+
+</html>

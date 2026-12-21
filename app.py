@@ -43,6 +43,9 @@ from utils.data_loader import load_dataset
 from utils.api import analysis_payload, normalize_preview_rows
 from utils.sources import SourceError, available_sources, load_source
 from utils.compare import compare_datasets
+from utils.explore import ExplorationError, apply_exploration, build_custom_chart_data
+from utils.quality import run_data_quality_checks
+from utils.saved_analyses import SavedAnalysisStore, render_report_csv, render_report_html
 from utils.analysis import (
     basic_statistics,
     column_overview,
@@ -69,9 +72,11 @@ logger.setLevel(os.getenv("LOG_LEVEL", "INFO").upper())
 BASE_DIR = Path(__file__).resolve().parent
 UPLOAD_FOLDER = BASE_DIR / "uploads"
 CHART_FOLDER  = BASE_DIR / "static" / "charts"
+SAVED_ANALYSES_DIR = BASE_DIR / "saved_analyses"
 
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(CHART_FOLDER,  exist_ok=True)
+analysis_store = SavedAnalysisStore(SAVED_ANALYSES_DIR)
 
 # Clear local uploads on start (keeps ephemeral hosting clean)
 for _f in list(os.listdir(UPLOAD_FOLDER)):
@@ -598,6 +603,7 @@ def _dashboard_context(df, filename, timings=None):
         summary_table = basic_statistics(df)
         column_info_table = column_overview(df)
         text_insights = generate_text_insights(df)
+        quality_report = run_data_quality_checks(df)
 
     with stage_timer("visualization (plotly charts)", timings):
         charts = create_charts(df)
@@ -608,6 +614,11 @@ def _dashboard_context(df, filename, timings=None):
         "summary_table": summary_table,
         "column_info_table": column_info_table,
         "text_insights": text_insights,
+        "quality": quality_report,
+        "all_columns": list(df.columns),
+        "numeric_columns": [c for c in df.columns if df.schema[c].is_numeric()],
+        "column_types": {c: str(df.schema[c]) for c in df.columns},
+        "exploration_state": session.get("exploration_state") or {},
         "charts": charts,
         "row_count": len(df),
         "column_count": df.shape[1],
@@ -757,6 +768,232 @@ def compare():
             selected_a=request.form.get("existing_a", ""),
             selected_b=request.form.get("existing_b", ""),
         ), 400
+
+
+@app.route("/api/explore", methods=["POST"])
+@login_required
+def api_explore():
+    filename = session.get("last_filename")
+    if not filename:
+        return jsonify({"error": "No active dataset in session."}), 400
+    local_path = _local_path_for(session.get("user"), filename)
+    if not local_path.exists():
+        return jsonify({"error": "Active dataset file is unavailable."}), 404
+
+    payload = request.get_json(silent=True) or {}
+    try:
+        df = load_dataset(file_path=str(local_path))
+        filtered_df, meta = apply_exploration(
+            df,
+            filters=payload.get("filters"),
+            search=payload.get("search", ""),
+            sort_by=payload.get("sort_by"),
+            sort_dir=payload.get("sort_dir", "asc"),
+            columns=payload.get("columns"),
+            preview_limit=payload.get("preview_limit", 50),
+        )
+        custom_chart = None
+        chart_cfg = payload.get("custom_chart")
+        if isinstance(chart_cfg, dict) and chart_cfg.get("x_col"):
+            custom_chart = build_custom_chart_data(
+                filtered_df,
+                chart_type=chart_cfg.get("chart_type", "bar"),
+                x_col=chart_cfg.get("x_col"),
+                y_col=chart_cfg.get("y_col") or None,
+                agg=chart_cfg.get("agg", "mean"),
+            )
+
+        session["exploration_state"] = {
+            "filters": meta["filters"],
+            "search": meta["search"],
+            "sort_by": meta["sort_by"],
+            "sort_dir": meta["sort_dir"],
+            "columns": meta["selected_columns"],
+            "custom_chart": chart_cfg if isinstance(chart_cfg, dict) else {},
+        }
+        quality = run_data_quality_checks(filtered_df)
+        return jsonify({"meta": meta, "quality": quality, "custom_chart": custom_chart}), 200
+    except ExplorationError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception as exc:
+        return jsonify({"error": f"Exploration failed: {exc}"}), 500
+
+
+@app.route("/api/explore/reset", methods=["POST"])
+@login_required
+def api_explore_reset():
+    session.pop("exploration_state", None)
+    return jsonify({"ok": True}), 200
+
+
+@app.route("/api/quality", methods=["POST"])
+@login_required
+def api_quality():
+    filename = session.get("last_filename")
+    if not filename:
+        return jsonify({"error": "No active dataset in session."}), 400
+    local_path = _local_path_for(session.get("user"), filename)
+    if not local_path.exists():
+        return jsonify({"error": "Active dataset file is unavailable."}), 404
+    payload = request.get_json(silent=True) or {}
+    try:
+        df = load_dataset(file_path=str(local_path))
+        iqr_mult = float(payload.get("iqr_multiplier", 1.5))
+        hc_thresh = int(payload.get("high_cardinality_threshold", 50))
+        report = run_data_quality_checks(
+            df,
+            iqr_multiplier=iqr_mult,
+            high_cardinality_threshold=hc_thresh,
+        )
+        return jsonify({"quality": report}), 200
+    except Exception as exc:
+        return jsonify({"error": f"Quality check failed: {exc}"}), 400
+
+
+@app.route("/reports")
+@login_required
+def reports():
+    items = analysis_store.list_for_user(session.get("user"))
+    return render_template("reports.html", reports=items)
+
+
+@app.route("/reports/save", methods=["POST"])
+@login_required
+def save_report():
+    filename = session.get("last_filename")
+    if not filename:
+        flash("Upload a dataset before saving an analysis.", "warning")
+        return redirect(url_for("index"))
+
+    name = (request.form.get("name") or "").strip() or f"Analysis — {filename}"
+    user_id = session.get("user")
+    local_path = _local_path_for(user_id, filename)
+    row_count, col_count = 0, 0
+    insights, q_summary = [], {}
+    if local_path.exists():
+        try:
+            df = load_dataset(file_path=str(local_path))
+            row_count, col_count = df.height, df.width
+            insights = generate_text_insights(df)
+            q_summary = run_data_quality_checks(df)["summary"]
+        except Exception:
+            pass
+
+    exp = session.get("exploration_state") or {}
+    record = analysis_store.save(
+        user_id,
+        name=name,
+        filename=filename,
+        row_count=row_count,
+        column_count=col_count,
+        exploration=exp,
+        chart_config=exp.get("custom_chart") or {},
+        insights=insights,
+        quality_summary=q_summary,
+    )
+    flash(f"Saved analysis '{record['name']}'.", "success")
+    return redirect(url_for("reports"))
+
+
+@app.route("/reports/<analysis_id>")
+@login_required
+def open_report(analysis_id: str):
+    record = analysis_store.get(session.get("user"), analysis_id)
+    if not record:
+        flash("Saved analysis not found.", "danger")
+        return redirect(url_for("reports"))
+    if record.get("filename"):
+        session["last_filename"] = record["filename"]
+    session["exploration_state"] = record.get("exploration") or {}
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/reports/<analysis_id>/rename", methods=["POST"])
+@login_required
+def rename_report(analysis_id: str):
+    new_name = (request.form.get("name") or "").strip()
+    try:
+        updated = analysis_store.rename(session.get("user"), analysis_id, new_name)
+        if not updated:
+            flash("Saved analysis not found.", "danger")
+        else:
+            flash(f"Renamed to '{updated['name']}'.", "success")
+    except ValueError as exc:
+        flash(str(exc), "warning")
+    return redirect(url_for("reports"))
+
+
+@app.route("/reports/<analysis_id>/delete", methods=["POST"])
+@login_required
+def delete_report(analysis_id: str):
+    if analysis_store.delete(session.get("user"), analysis_id):
+        flash("Saved analysis deleted.", "success")
+    else:
+        flash("Saved analysis not found.", "danger")
+    return redirect(url_for("reports"))
+
+
+@app.route("/reports/<analysis_id>/share", methods=["POST"])
+@login_required
+def share_report(analysis_id: str):
+    record = analysis_store.enable_share(session.get("user"), analysis_id)
+    if not record:
+        flash("Saved analysis not found.", "danger")
+        return redirect(url_for("reports"))
+    share_url = url_for("view_shared_report", token=record["share_token"], _external=True)
+    flash(f"Share link enabled: {share_url}", "success")
+    return redirect(url_for("reports"))
+
+
+@app.route("/reports/<analysis_id>/revoke", methods=["POST"])
+@login_required
+def revoke_report(analysis_id: str):
+    record = analysis_store.revoke_share(session.get("user"), analysis_id)
+    if record:
+        flash("Share link revoked. This report is private again.", "success")
+    else:
+        flash("Saved analysis not found.", "danger")
+    return redirect(url_for("reports"))
+
+
+@app.route("/reports/<analysis_id>/export/<fmt>")
+@login_required
+def export_report(analysis_id: str, fmt: str):
+    record = analysis_store.get(session.get("user"), analysis_id)
+    if not record:
+        flash("Saved analysis not found.", "danger")
+        return redirect(url_for("reports"))
+    safe_base = secure_filename(record.get("name") or "analysis") or "analysis"
+    if fmt == "html":
+        html_doc = render_report_html(record)
+        return (
+            html_doc,
+            200,
+            {
+                "Content-Type": "text/html; charset=utf-8",
+                "Content-Disposition": f'attachment; filename="{safe_base}.html"',
+            },
+        )
+    if fmt == "csv":
+        csv_doc = render_report_csv(record)
+        return (
+            csv_doc,
+            200,
+            {
+                "Content-Type": "text/csv; charset=utf-8",
+                "Content-Disposition": f'attachment; filename="{safe_base}.csv"',
+            },
+        )
+    flash("Unsupported export format.", "warning")
+    return redirect(url_for("reports"))
+
+
+@app.route("/shared/<token>")
+def view_shared_report(token: str):
+    record = analysis_store.get_by_share_token(token)
+    if not record:
+        return "Shared report not found or link has been revoked.", 404
+    return render_report_html(record), 200, {"Content-Type": "text/html; charset=utf-8"}
 
 
 @app.route("/new-file")

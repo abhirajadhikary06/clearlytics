@@ -48,6 +48,7 @@
         <button type="button" class="theme-toggle" role="switch" aria-checked="false"
           aria-label="Toggle dark mode"></button>
         <a href="/compare" class="btn-ghost-pill">Compare</a>
+        <a href="/reports" class="btn-ghost-pill">Reports</a>
         <a href="/new-file" class="btn-ghost-pill">New file</a>
         <a href="/sources" class="btn-ghost-pill">Sources</a>
         <a href="/settings" class="btn-neo-outline">Settings</a>
@@ -95,6 +96,11 @@
       </div>
       <div class="d-flex align-items-center gap-2 flex-wrap">
         <button type="button" class="btn-neo-outline" onclick="toggleInsights()">Narrative insights</button>
+        <form method="post" action="/reports/save" class="d-inline-flex gap-2 m-0">
+          <input type="text" name="name" class="form-control form-control-sm" style="width: 170px;"
+            placeholder="Save analysis name..." aria-label="Save analysis name" required>
+          <button type="submit" class="btn-neo-outline">Save</button>
+        </form>
         <a href="/new-file" class="btn-neo">Upload new file</a>
       </div>
     </div>
@@ -159,6 +165,241 @@
       <p class="text-muted mb-0">No numerical data available for narrative analysis.</p>
       {% endif %}
     </div>
+
+    <!-- Data Quality Panel -->
+    {% if quality %}
+    <div class="neo-box dash-section" id="quality-panel">
+      <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-3">
+        <div>
+          <div class="auth-header-tag mb-2">Data quality</div>
+          <h2 class="section-heading">Dataset health &amp; anomaly checks</h2>
+          <p class="small text-muted mb-0">Read-only quality audit. Adjust thresholds below without altering your source dataset.</p>
+        </div>
+        <div class="d-flex align-items-end gap-2 flex-wrap">
+          <div>
+            <label for="q-iqr" class="form-label small mb-1">IQR multiplier</label>
+            <input id="q-iqr" type="number" step="0.1" min="0.5" max="10" class="form-control form-control-sm" style="width: 88px;"
+              value="{{ quality.summary.thresholds.iqr_multiplier }}">
+          </div>
+          <div>
+            <label for="q-hc" class="form-label small mb-1">High cardinality</label>
+            <input id="q-hc" type="number" min="5" max="10000" class="form-control form-control-sm" style="width: 100px;"
+              value="{{ quality.summary.thresholds.high_cardinality_threshold }}">
+          </div>
+          <button type="button" id="q-recheck-btn" class="btn-neo-outline py-1 px-3">Recheck</button>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-3" id="quality-kpis">
+        <div class="col-6 col-md-3">
+          <div class="stat-card">
+            <span class="stat-label">Quality score</span>
+            <span class="stat-value" id="q-score">{{ quality.summary.quality_score }}/100</span>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="stat-card">
+            <span class="stat-label">Missing cells</span>
+            <span class="stat-value" id="q-missing">{{ quality.summary.total_missing }} <small class="text-muted fs-6">({{ quality.summary.missing_pct }}%)</small></span>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="stat-card">
+            <span class="stat-label">Duplicate rows</span>
+            <span class="stat-value" id="q-dups">{{ quality.summary.duplicate_rows }} <small class="text-muted fs-6">({{ quality.summary.duplicate_pct }}%)</small></span>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="stat-card">
+            <span class="stat-label">Outlier columns</span>
+            <span class="stat-value" id="q-outliers">{{ quality.summary.outlier_column_count }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="quality-details" class="row g-3 small">
+        {% if quality.missing_columns %}
+        <div class="col-md-6">
+          <div class="insight-item-card">
+            <strong class="d-block mb-2">Missing values ({{ quality.missing_columns|length }} col)</strong>
+            {% for m in quality.missing_columns %}
+            <div class="d-flex justify-content-between py-1" style="border-bottom: 1px solid var(--border-color);">
+              <span><code>{{ m.column }}</code></span>
+              <span class="text-muted">{{ m.missing_count }} ({{ m.missing_pct }}%)</span>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        {% if quality.outlier_columns %}
+        <div class="col-md-6">
+          <div class="insight-item-card">
+            <strong class="d-block mb-2">Potential outliers (IQR)</strong>
+            {% for o in quality.outlier_columns %}
+            <div class="py-1" style="border-bottom: 1px solid var(--border-color);">
+              <div class="d-flex justify-content-between">
+                <code>{{ o.column }}</code>
+                <span class="text-muted">{{ o.outlier_count }} ({{ o.outlier_pct }}%)</span>
+              </div>
+              <div class="text-muted" style="font-size: 0.72rem;">Bounds [{{ o.lower_bound }}, {{ o.upper_bound }}] &middot; Examples: {{ o.examples|join(', ') }}</div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        {% if quality.empty_columns or quality.constant_columns or quality.high_cardinality_columns or quality.type_issue_columns %}
+        <div class="col-12">
+          <div class="insight-item-card d-flex flex-wrap gap-2">
+            {% for c in quality.empty_columns %}
+            <span class="cmp-col-pill cmp-col-pill-rem">Empty: {{ c.column }}</span>
+            {% endfor %}
+            {% for c in quality.constant_columns %}
+            <span class="cmp-col-pill cmp-col-pill-chg">Constant: {{ c.column }} ({{ c.value }})</span>
+            {% endfor %}
+            {% for c in quality.high_cardinality_columns %}
+            <span class="cmp-col-pill">High cardinality: {{ c.column }} ({{ c.unique_count }})</span>
+            {% endfor %}
+            {% for c in quality.type_issue_columns %}
+            <span class="cmp-col-pill cmp-col-pill-chg">Type mismatch: {{ c.column }} ({{ c.examples|join(', ') }})</span>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        {% if quality.summary.issue_groups == 0 %}
+        <div class="col-12">
+          <div class="text-muted">No missing values, duplicates, constant columns, or IQR outliers detected.</div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Interactive Data Exploration & Custom Chart Builder -->
+    {% if all_columns %}
+    <div class="neo-box dash-section" id="explore-panel">
+      <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-3">
+        <div>
+          <div class="auth-header-tag mb-2">Interactive exploration</div>
+          <h2 class="section-heading">Filter, sort &amp; build custom charts</h2>
+          <p class="small text-muted mb-0" id="explore-status" aria-live="polite">
+            Showing <strong id="explore-row-count">{{ row_count }}</strong> of {{ row_count }} rows without modifying your original dataset.
+          </p>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" id="explore-apply-btn" class="btn-neo py-1 px-3">Apply exploration</button>
+          <button type="button" id="explore-reset-btn" class="btn-neo-outline py-1 px-3">Reset</button>
+        </div>
+      </div>
+
+      <!-- Search + Sort -->
+      <div class="row g-3 mb-3">
+        <div class="col-md-5">
+          <label for="exp-search" class="form-label small">Search rows</label>
+          <input id="exp-search" type="search" class="form-control form-control-sm" placeholder="Search across all columns..."
+            value="{{ exploration_state.get('search', '') if exploration_state else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label for="exp-sort-col" class="form-label small">Sort by column</label>
+          <select id="exp-sort-col" class="form-control form-control-sm">
+            <option value="">Default order</option>
+            {% for col in all_columns %}
+            <option value="{{ col }}" {% if exploration_state and exploration_state.get('sort_by') == col %}selected{% endif %}>{{ col }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="exp-sort-dir" class="form-label small">Direction</label>
+          <select id="exp-sort-dir" class="form-control form-control-sm">
+            <option value="asc" {% if not exploration_state or exploration_state.get('sort_dir') != 'desc' %}selected{% endif %}>Ascending</option>
+            <option value="desc" {% if exploration_state and exploration_state.get('sort_dir') == 'desc' %}selected{% endif %}>Descending</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Multi-Filter Builder -->
+      <div class="mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small fw-semibold">Row filters</span>
+          <div class="d-flex gap-2">
+            <button type="button" id="add-filter-btn" class="btn-ghost-pill py-1 px-2 small">+ Add filter</button>
+            <button type="button" id="clear-filters-btn" class="btn-ghost-pill py-1 px-2 small">Clear filters</button>
+          </div>
+        </div>
+        <div id="filter-rows" class="d-flex flex-column gap-2"></div>
+      </div>
+
+      <!-- Column Visibility -->
+      <div class="mb-3">
+        <span class="small fw-semibold d-block mb-2">Visible columns</span>
+        <div class="d-flex flex-wrap gap-2" id="exp-col-toggles" role="group" aria-label="Toggle visible columns">
+          {% for col in all_columns %}
+          <label class="cmp-col-pill" style="cursor: pointer;">
+            <input type="checkbox" class="exp-col-check me-1" value="{{ col }}"
+              {% if not exploration_state or not exploration_state.get('columns') or col in exploration_state.get('columns') %}checked{% endif %}>
+            {{ col }}
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Custom Chart Builder -->
+      <div class="pt-3 mt-3" style="border-top: 1px solid var(--border-color);">
+        <div class="row g-2 align-items-end mb-3">
+          <div class="col-6 col-md-2">
+            <label for="cc-type" class="form-label small mb-1">Chart type</label>
+            <select id="cc-type" class="form-control form-control-sm">
+              <option value="bar">Bar</option>
+              <option value="line">Line</option>
+              <option value="scatter">Scatter</option>
+              <option value="pie">Donut</option>
+              <option value="histogram">Histogram</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="cc-x" class="form-label small mb-1">X column</label>
+            <select id="cc-x" class="form-control form-control-sm">
+              <option value="">Choose column...</option>
+              {% for col in all_columns %}
+              <option value="{{ col }}">{{ col }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="cc-y" class="form-label small mb-1">Y column (optional)</label>
+            <select id="cc-y" class="form-control form-control-sm">
+              <option value="">Row count</option>
+              {% for col in numeric_columns %}
+              <option value="{{ col }}">{{ col }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="cc-agg" class="form-label small mb-1">Aggregate</label>
+            <select id="cc-agg" class="form-control form-control-sm">
+              <option value="mean">Mean</option>
+              <option value="sum">Sum</option>
+              <option value="count">Count</option>
+              <option value="min">Min</option>
+              <option value="max">Max</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-2">
+            <button type="button" id="cc-build-btn" class="btn-neo w-100 py-1 px-3">Build chart</button>
+          </div>
+        </div>
+        <div id="custom-chart-wrap" style="display: none;">
+          <div id="custom-chart-title" class="small fw-semibold mb-2"></div>
+          <div id="custom-chart-canvas" class="echarts-box" style="height: 260px;"></div>
+        </div>
+      </div>
+
+      <div id="explore-error" class="small mt-2" style="color: var(--danger); display: none;" role="alert"></div>
+      <div id="explore-preview-wrap" class="table-container mt-3" style="display: none; max-height: 320px;"></div>
+    </div>
+    {% endif %}
 
     <!-- Modern Organized Charts Section (Powered by Apache ECharts 5) -->
     <div class="dash-section">
@@ -829,6 +1070,205 @@
         if (modalChart && activeModalKey) {
           modalChart.setOption(buildEChartOption(rawConfigs.get(activeModalKey), activeModalKey), true);
         }
+      });
+    })();
+
+    // --- Interactive Exploration, Custom Chart Builder & Quality Recheck ---
+    (function () {
+      const ALL_COLS = {{ (all_columns or []) | tojson }};
+      const SAVED_STATE = {{ (exploration_state or {}) | tojson }};
+      const TOTAL_ROWS = {{ row_count | default(0) }};
+      const filterRows = document.getElementById('filter-rows');
+      const errBox = document.getElementById('explore-error');
+      const previewWrap = document.getElementById('explore-preview-wrap');
+      const rowCountEl = document.getElementById('explore-row-count');
+      let customChartInst = null;
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+      }
+
+      function addFilterRow(initial) {
+        if (!filterRows) return;
+        const row = document.createElement('div');
+        row.className = 'row g-2 align-items-center exp-filter-row';
+        const colOpts = ALL_COLS.map(c => `<option value="${escapeHtml(c)}" ${initial && initial.column === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+        const op = (initial && initial.operator) || 'eq';
+        const ops = [
+          ['eq', '='], ['neq', '≠'], ['gt', '>'], ['gte', '≥'], ['lt', '<'], ['lte', '≤'],
+          ['contains', 'contains'], ['is_null', 'is empty'], ['not_null', 'is not empty']
+        ].map(([v, l]) => `<option value="${v}" ${op === v ? 'selected' : ''}>${l}</option>`).join('');
+        row.innerHTML = `
+          <div class="col-5 col-md-4"><select class="form-control form-control-sm exp-f-col" aria-label="Filter column"><option value="">Column...</option>${colOpts}</select></div>
+          <div class="col-4 col-md-3"><select class="form-control form-control-sm exp-f-op" aria-label="Filter operator">${ops}</select></div>
+          <div class="col-8 col-md-4"><input type="text" class="form-control form-control-sm exp-f-val" aria-label="Filter value" placeholder="Value" value="${escapeHtml((initial && initial.value) || '')}"></div>
+          <div class="col-4 col-md-1 text-end"><button type="button" class="chart-icon-btn exp-f-del" aria-label="Remove filter" title="Remove">&times;</button></div>
+        `;
+        row.querySelector('.exp-f-del').addEventListener('click', () => row.remove());
+        filterRows.appendChild(row);
+      }
+
+      function collectPayload(includeChart) {
+        const filters = [];
+        document.querySelectorAll('.exp-filter-row').forEach(row => {
+          const column = row.querySelector('.exp-f-col').value;
+          const operator = row.querySelector('.exp-f-op').value;
+          const value = row.querySelector('.exp-f-val').value;
+          if (column) filters.push({ column, operator, value });
+        });
+        const columns = Array.from(document.querySelectorAll('.exp-col-check:checked')).map(cb => cb.value);
+        const payload = {
+          filters,
+          search: (document.getElementById('exp-search')?.value || '').trim(),
+          sort_by: document.getElementById('exp-sort-col')?.value || null,
+          sort_dir: document.getElementById('exp-sort-dir')?.value || 'asc',
+          columns
+        };
+        if (includeChart) {
+          const xCol = document.getElementById('cc-x')?.value;
+          if (xCol) {
+            payload.custom_chart = {
+              chart_type: document.getElementById('cc-type')?.value || 'bar',
+              x_col: xCol,
+              y_col: document.getElementById('cc-y')?.value || null,
+              agg: document.getElementById('cc-agg')?.value || 'mean'
+            };
+          }
+        }
+        return payload;
+      }
+
+      function renderFilteredPreview(meta) {
+        if (!previewWrap) return;
+        if (rowCountEl) rowCountEl.textContent = String(meta.filtered_rows);
+        if (!meta.preview_rows || !meta.preview_rows.length) {
+          previewWrap.style.display = 'block';
+          previewWrap.innerHTML = "<p class='p-3 text-muted small mb-0'>No rows match your current filters and search.</p>";
+          return;
+        }
+        const thead = meta.preview_columns.map(c => `<th>${escapeHtml(c)}</th>`).join('');
+        const tbody = meta.preview_rows.map(r => `<tr>${r.map(v => `<td>${v === null ? '<span class="text-muted">null</span>' : escapeHtml(v)}</td>`).join('')}</tr>`).join('');
+        previewWrap.innerHTML = `<table class="table table-hover table-sm mb-0"><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table>`;
+        previewWrap.style.display = 'block';
+      }
+
+      function renderCustomChart(cc) {
+        const wrap = document.getElementById('custom-chart-wrap');
+        const titleEl = document.getElementById('custom-chart-title');
+        const canvas = document.getElementById('custom-chart-canvas');
+        if (!wrap || !canvas || typeof echarts === 'undefined') return;
+        if (!cc) return;
+        wrap.style.display = 'block';
+        if (titleEl) titleEl.textContent = cc.title || 'Custom chart';
+        if (cc.empty) {
+          canvas.innerHTML = "<p class='p-3 text-muted small mb-0'>No data available for this chart configuration.</p>";
+          return;
+        }
+        const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const muted = dark ? '#8b94a5' : '#64748b';
+        const grid = dark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.06)';
+        if (!customChartInst) customChartInst = echarts.init(canvas, null, { renderer: 'canvas' });
+
+        let opt;
+        if (cc.chart_type === 'pie') {
+          opt = {
+            tooltip: { trigger: 'item' },
+            series: [{ type: 'pie', radius: ['48%', '76%'], itemStyle: { borderRadius: 6 }, data: cc.labels.map((l, i) => ({ name: l, value: cc.values[i] })) }]
+          };
+        } else if (cc.chart_type === 'scatter') {
+          opt = {
+            tooltip: { trigger: 'item' },
+            grid: { top: 20, right: 20, bottom: 36, left: 52 },
+            xAxis: { type: 'value', axisLabel: { color: muted }, splitLine: { lineStyle: { color: grid } } },
+            yAxis: { type: 'value', axisLabel: { color: muted }, splitLine: { lineStyle: { color: grid } } },
+            series: [{ type: 'scatter', symbolSize: 8, data: cc.points, itemStyle: { color: '#3b82f6' } }]
+          };
+        } else if (cc.chart_type === 'histogram') {
+          const vals = cc.raw_values || [];
+          const min = Math.min(...vals), max = Math.max(...vals);
+          const bins = Math.min(16, Math.max(6, Math.ceil(Math.sqrt(vals.length))));
+          const step = (max - min) / bins || 1;
+          const counts = new Array(bins).fill(0);
+          vals.forEach(v => { counts[Math.min(bins - 1, Math.floor((v - min) / step))]++; });
+          const labels = counts.map((_, i) => (min + i * step).toFixed(1));
+          opt = {
+            tooltip: { trigger: 'axis' },
+            grid: { top: 20, right: 16, bottom: 36, left: 46 },
+            xAxis: { type: 'category', data: labels, axisLabel: { color: muted } },
+            yAxis: { type: 'value', axisLabel: { color: muted }, splitLine: { lineStyle: { color: grid } } },
+            series: [{ type: 'bar', data: counts, itemStyle: { color: '#3b82f6', borderRadius: [6, 6, 0, 0] } }]
+          };
+        } else {
+          opt = {
+            tooltip: { trigger: 'axis' },
+            grid: { top: 20, right: 16, bottom: 42, left: 52 },
+            xAxis: { type: 'category', data: cc.labels, axisLabel: { color: muted } },
+            yAxis: { type: 'value', axisLabel: { color: muted }, splitLine: { lineStyle: { color: grid } } },
+            series: [{ type: cc.chart_type === 'line' ? 'line' : 'bar', smooth: 0.35, data: cc.values, itemStyle: { color: '#3b82f6', borderRadius: [6, 6, 0, 0] } }]
+          };
+        }
+        customChartInst.setOption(opt, true);
+        requestAnimationFrame(() => customChartInst.resize());
+      }
+
+      async function runExplore(includeChart) {
+        if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+        try {
+          const resp = await fetch('/api/explore', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(collectPayload(includeChart))
+          });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.error || 'Exploration request failed.');
+          renderFilteredPreview(data.meta);
+          if (data.custom_chart) renderCustomChart(data.custom_chart);
+        } catch (err) {
+          if (errBox) { errBox.textContent = err.message; errBox.style.display = 'block'; }
+        }
+      }
+
+      document.getElementById('add-filter-btn')?.addEventListener('click', () => addFilterRow());
+      document.getElementById('clear-filters-btn')?.addEventListener('click', () => {
+        if (filterRows) filterRows.innerHTML = '';
+      });
+      document.getElementById('explore-apply-btn')?.addEventListener('click', () => runExplore(false));
+      document.getElementById('cc-build-btn')?.addEventListener('click', () => runExplore(true));
+      document.getElementById('explore-reset-btn')?.addEventListener('click', async () => {
+        await fetch('/api/explore/reset', { method: 'POST' });
+        if (filterRows) filterRows.innerHTML = '';
+        const s = document.getElementById('exp-search'); if (s) s.value = '';
+        const sc = document.getElementById('exp-sort-col'); if (sc) sc.value = '';
+        document.querySelectorAll('.exp-col-check').forEach(cb => cb.checked = true);
+        if (previewWrap) previewWrap.style.display = 'none';
+        if (errBox) errBox.style.display = 'none';
+        if (rowCountEl) rowCountEl.textContent = String(TOTAL_ROWS);
+        const ccWrap = document.getElementById('custom-chart-wrap'); if (ccWrap) ccWrap.style.display = 'none';
+      });
+
+      // Restore saved session filters on load
+      if (SAVED_STATE && Array.isArray(SAVED_STATE.filters) && SAVED_STATE.filters.length) {
+        SAVED_STATE.filters.forEach(f => addFilterRow(f));
+      }
+
+      // Data Quality threshold recheck
+      document.getElementById('q-recheck-btn')?.addEventListener('click', async () => {
+        const iqr = parseFloat(document.getElementById('q-iqr')?.value || '1.5');
+        const hc = parseInt(document.getElementById('q-hc')?.value || '50', 10);
+        try {
+          const resp = await fetch('/api/quality', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ iqr_multiplier: iqr, high_cardinality_threshold: hc })
+          });
+          const data = await resp.json();
+          if (!resp.ok) return;
+          const s = data.quality.summary;
+          document.getElementById('q-score').textContent = `${s.quality_score}/100`;
+          document.getElementById('q-missing').innerHTML = `${s.total_missing} <small class="text-muted fs-6">(${s.missing_pct}%)</small>`;
+          document.getElementById('q-dups').innerHTML = `${s.duplicate_rows} <small class="text-muted fs-6">(${s.duplicate_pct}%)</small>`;
+          document.getElementById('q-outliers').textContent = String(s.outlier_column_count);
+        } catch (e) {}
       });
     })();
   </script>
