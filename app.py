@@ -476,9 +476,12 @@ def delete_account():
 # ---------------------------------------------------------------------------
 
 @app.route("/", methods=["GET", "POST"])
-@login_required
 def index():
     if request.method == "POST":
+        if "user" not in session:
+            flash("Please log in to upload a dataset.", "warning")
+            return redirect(url_for("login"))
+
         file = request.files.get("data_file")
         if file is None or file.filename == "":
             flash("Please select a file to upload.", "warning")
@@ -524,7 +527,7 @@ def index():
             flash(f"Error processing file: {exc}", "danger")
             return redirect(url_for("index"))
 
-    return render_template("index.html")
+    return render_template("index.html", is_authenticated=("user" in session))
 
 
 @app.route("/dashboard")

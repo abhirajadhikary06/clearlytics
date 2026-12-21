@@ -4,8 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>clearlytics — Instant Analytics for Every Dataset</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50%' y='85%' text-anchor='middle' font-size='80'%3E%F0%9F%93%8A%3C/text%3E%3C/svg%3E" />
+  <title>{% if is_authenticated %}Upload Dataset — clearlytics{% else %}clearlytics — Instant Analytics for Every Dataset{% endif %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -32,20 +31,22 @@
       <a class="lp-brand" href="/">
         <span class="lp-brand-mark" aria-hidden="true">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="8" cy="8" r="4.2" />
-            <circle cx="16" cy="8" r="4.2" />
-            <circle cx="8" cy="16" r="4.2" />
-            <circle cx="16" cy="16" r="4.2" />
+            <circle cx="8" cy="8" r="4.1" />
+            <circle cx="16" cy="8" r="4.1" />
+            <circle cx="8" cy="16" r="4.1" />
+            <circle cx="16" cy="16" r="4.1" />
           </svg>
         </span>
         <span>clearlytics</span>
       </a>
 
+      {% if is_authenticated %}
       <div class="lp-nav-links">
-        <a href="#top" class="lp-nav-link">Overview</a>
-        <a href="#formats" class="lp-nav-link">Formats</a>
-        <a href="#features" class="lp-nav-link">Features <span class="lp-pill-tag">NEW</span></a>
-        <a href="#upload-section" class="lp-nav-link">Upload</a>
+        <a href="/" class="lp-nav-link">Upload</a>
+        {% if session.get('last_filename') %}
+        <a href="/dashboard" class="lp-nav-link">Dashboard</a>
+        {% endif %}
+        <a href="/settings" class="lp-nav-link">Settings</a>
       </div>
 
       <div class="lp-nav-actions">
@@ -53,74 +54,218 @@
           aria-label="Toggle dark mode"></button>
         {% if session.get('last_filename') %}
         <a href="/dashboard" class="lp-btn lp-btn-ghost">Active report</a>
-        {% else %}
-        <a href="/settings" class="lp-btn lp-btn-ghost">Settings</a>
         {% endif %}
-        <a href="#upload-section" class="lp-btn lp-btn-primary">Upload data</a>
+        <a href="/logout" class="lp-btn lp-btn-primary">Log out</a>
       </div>
+      {% else %}
+      <div class="lp-nav-links">
+        <a href="#top" class="lp-nav-link">Overview</a>
+        <a href="#preview" class="lp-nav-link">Preview</a>
+        <a href="#formats" class="lp-nav-link">Formats</a>
+      </div>
+
+      <div class="lp-nav-actions">
+        <button type="button" class="theme-toggle lp-theme-toggle" role="switch" aria-checked="false"
+          aria-label="Toggle dark mode"></button>
+        <a href="/login" class="lp-btn lp-btn-ghost">Sign in</a>
+        <a href="/signup" class="lp-btn lp-btn-primary">Get started</a>
+      </div>
+      {% endif %}
     </div>
   </nav>
 
-  <!-- Orbital Hero Section -->
+  {% if is_authenticated %}
+  <!-- =====================================================================
+       AUTHENTICATED UPLOAD WORKSPACE (only accessible after login)
+       ===================================================================== -->
+  <main class="lp-workspace">
+    <div class="lp-workspace-glow" aria-hidden="true"></div>
+
+    <div class="lp-workspace-inner">
+      {% if session.get('last_filename') %}
+      <div class="lp-active-banner">
+        <div class="lp-active-banner-text">
+          Active dataset: <strong>{{ session.get('last_filename') }}</strong>
+        </div>
+        <a href="/dashboard" class="lp-btn lp-btn-secondary">Open report</a>
+      </div>
+      {% endif %}
+
+      <div id="upload-section" class="lp-upload-card">
+        <div class="lp-section-eyebrow">Upload dataset</div>
+        <h1 class="lp-upload-title">Run instant analytics</h1>
+        <p class="lp-upload-desc">Drop a file below to generate summary statistics, column insights, and interactive visualizations.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ 'danger' if category == 'danger' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' }} py-2 rounded-3 mb-3">
+          {{ message }}
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        <form id="upload-form" method="post" enctype="multipart/form-data">
+          <div class="mb-4">
+            <div id="drop-zone" class="drop-zone">
+              <span class="drop-zone-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+              </span>
+              <span class="drop-zone-text">Drag &amp; drop your dataset here</span>
+              <p class="lp-drop-or">or</p>
+              <button type="button" class="lp-btn lp-btn-secondary"
+                onclick="document.getElementById('data_file').click()">Choose file</button>
+              <input type="file" id="data_file" name="data_file" class="form-control-hidden"
+                accept=".csv,.tsv,.json,.ndjson,.jsonl,.xlsx,.xls,.xlsb,.ods,.parquet,.avro,.arrow,.feather,.ipc"
+                required>
+              <div id="file-info" class="file-info-display"></div>
+            </div>
+            <div class="lp-supported-note">
+              Supported: CSV &middot; TSV &middot; JSON &middot; NDJSON &middot; Excel (XLSX/XLS/XLSB/ODS) &middot; Parquet &middot; Avro &middot; Arrow/Feather
+            </div>
+          </div>
+          <button type="submit" class="lp-btn lp-btn-primary lp-btn-lg w-100">Process data</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <footer class="lp-footer">
+    <div class="lp-footer-inner">
+      <span>clearlytics &mdash; Signed in as {{ session.get('email', 'member') }}</span>
+      <div class="lp-footer-links">
+        {% if session.get('last_filename') %}
+        <a href="/dashboard">Dashboard</a>
+        {% endif %}
+        <a href="/settings">Settings</a>
+        <a href="/logout">Log out</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="loading-overlay">
+    <div class="loader-box">
+      <div class="loader-spinner"></div>
+      <div class="loader-text">Processing dataset&hellip;</div>
+      <div class="small text-muted mt-2">Generating statistics and charts</div>
+    </div>
+  </div>
+
+  {% else %}
+  <!-- =====================================================================
+       PUBLIC LANDING PAGE (shown when logged out)
+       ===================================================================== -->
   <header id="top" class="lp-hero">
     <div class="lp-orbit-stage">
 
-      <!-- Concentric orbital rings SVG with subtle blue arc accents -->
-      <svg class="lp-orbit-svg" viewBox="0 0 1180 1180" aria-hidden="true">
-        <circle class="lp-ring-circle" cx="590" cy="590" r="240" />
-        <circle class="lp-ring-circle" cx="590" cy="590" r="345" />
-        <circle class="lp-ring-circle" cx="590" cy="590" r="455" />
-        <circle class="lp-ring-circle" cx="590" cy="590" r="565" />
-        <!-- Subtle blue highlight arcs -->
-        <path class="lp-ring-arc" d="M 358 518 A 240 240 0 0 1 395 446" />
-        <path class="lp-ring-arc" d="M 812 505 A 240 240 0 0 1 828 575" />
-        <path class="lp-ring-arc" d="M 255 675 A 345 345 0 0 0 282 755" />
-        <path class="lp-ring-arc" d="M 920 492 A 345 345 0 0 1 934 576" />
-        <path class="lp-ring-arc" d="M 185 450 A 455 455 0 0 1 232 340" />
+      <!-- Concentric orbital rings SVG with subtle blue highlight arcs -->
+      <svg class="lp-orbit-svg" viewBox="0 0 1220 1220" aria-hidden="true">
+        <circle class="lp-ring-circle" cx="610" cy="610" r="245" />
+        <circle class="lp-ring-circle" cx="610" cy="610" r="355" />
+        <circle class="lp-ring-circle" cx="610" cy="610" r="470" />
+        <circle class="lp-ring-circle" cx="610" cy="610" r="585" />
+        <!-- Crisp blue accent arcs -->
+        <path class="lp-ring-arc" d="M 374 532 A 245 245 0 0 1 414 454" />
+        <path class="lp-ring-arc" d="M 838 520 A 245 245 0 0 1 853 595" />
+        <path class="lp-ring-arc" d="M 268 702 A 355 355 0 0 0 302 786" />
+        <path class="lp-ring-arc" d="M 946 498 A 355 355 0 0 1 963 590" />
+        <path class="lp-ring-arc" d="M 190 462 A 470 470 0 0 1 242 346" />
       </svg>
 
-      <!-- Floating circular format & capability nodes -->
+      <!-- Floating circular format & capability SVG icon nodes -->
       <div class="lp-orbit-layer" aria-hidden="true">
-        <div class="lp-orbit-node lp-node-1" title="CSV datasets">
-          <span class="lp-orbit-label" style="color: #059669;">CSV</span>
+        <!-- Left nodes -->
+        <div class="lp-orbit-node lp-node-1">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="3" y1="9" x2="21" y2="9"></line>
+            <line x1="3" y1="15" x2="21" y2="15"></line>
+            <line x1="9" y1="9" x2="9" y2="21"></line>
+          </svg>
+          <span class="lp-orbit-tooltip">CSV</span>
         </div>
-        <div class="lp-orbit-node lp-node-2" title="JSON & NDJSON">
-          <span class="lp-orbit-label" style="color: #d97706;">JSON</span>
+
+        <div class="lp-orbit-node lp-node-2">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"></path>
+            <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"></path>
+          </svg>
+          <span class="lp-orbit-tooltip">JSON</span>
         </div>
-        <div class="lp-orbit-node lp-node-3" title="Apache Parquet">
-          <span class="lp-orbit-label" style="color: #2563eb;">PRQ</span>
+
+        <div class="lp-orbit-node lp-node-3">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+          </svg>
+          <span class="lp-orbit-tooltip">Parquet</span>
         </div>
-        <div class="lp-orbit-node lp-node-4" title="Excel Workbooks">
-          <span class="lp-orbit-label" style="color: #16a34a;">XLS</span>
+
+        <div class="lp-orbit-node lp-node-4">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <path d="m9 15 6 0"></path>
+            <path d="m9 11 6 0"></path>
+          </svg>
+          <span class="lp-orbit-tooltip">Excel</span>
         </div>
-        <div class="lp-orbit-node lp-node-5" title="Descriptive Statistics">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+        <div class="lp-orbit-node lp-node-5">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="20" x2="18" y2="10"></line>
             <line x1="12" y1="20" x2="12" y2="4"></line>
             <line x1="6" y1="20" x2="6" y2="14"></line>
           </svg>
+          <span class="lp-orbit-tooltip">Stats</span>
         </div>
 
-        <div class="lp-orbit-node lp-node-6" title="Apache Arrow">
-          <span class="lp-orbit-label" style="color: #ea580c;">ARW</span>
+        <!-- Right nodes -->
+        <div class="lp-orbit-node lp-node-6">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+          <span class="lp-orbit-tooltip">Arrow</span>
         </div>
-        <div class="lp-orbit-node lp-node-7" title="Apache Avro">
-          <span class="lp-orbit-label" style="color: #0f766e;">AVRO</span>
+
+        <div class="lp-orbit-node lp-node-7">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+          </svg>
+          <span class="lp-orbit-tooltip">Avro</span>
         </div>
-        <div class="lp-orbit-node lp-node-8" title="TSV Delimited">
-          <span class="lp-orbit-label" style="color: #2563eb;">TSV</span>
+
+        <div class="lp-orbit-node lp-node-8">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+            <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+          </svg>
+          <span class="lp-orbit-tooltip">Pie Charts</span>
         </div>
-        <div class="lp-orbit-node lp-node-9" title="Interactive Charts">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9333ea" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+        <div class="lp-orbit-node lp-node-9">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9333ea" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
           </svg>
+          <span class="lp-orbit-tooltip">Trends</span>
         </div>
-        <div class="lp-orbit-node lp-node-10" title="Feather & IPC">
-          <span class="lp-orbit-label" style="color: #0284c7;">IPC</span>
+
+        <div class="lp-orbit-node lp-node-10">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span class="lp-orbit-tooltip">Private</span>
         </div>
       </div>
 
-      <!-- Center Hero Copy -->
+      <!-- Centered Hero Copy -->
       <div class="lp-hero-content">
         <div class="lp-meta-strip">
           <span class="lp-meta-item">
@@ -144,46 +289,42 @@
         </h1>
 
         <p class="lp-hero-subtitle">
-          From quick CSV checks to large Parquet and Excel workbooks, explore statistics, structure insights, and interactive charts in one place.
+          From quick CSV checks to large Parquet and Excel workbooks, explore summary statistics, column profiles, and interactive charts in one place.
         </p>
 
         <div class="lp-hero-cta">
-          <a href="#upload-section" class="lp-btn lp-btn-primary lp-btn-lg">Get started free</a>
-          {% if session.get('last_filename') %}
-          <a href="/dashboard" class="lp-btn lp-btn-secondary lp-btn-lg">Open active report</a>
-          {% else %}
-          <a href="/settings" class="lp-btn lp-btn-secondary lp-btn-lg">Account settings</a>
-          {% endif %}
+          <a href="/signup" class="lp-btn lp-btn-primary lp-btn-lg">Get started free</a>
+          <a href="/login" class="lp-btn lp-btn-secondary lp-btn-lg">Sign in</a>
         </div>
       </div>
 
-      <!-- Layered Floating Preview Cards with Soft Blue Glow -->
+      <!-- Stacked Floating Activity Cards with Soft Blue Glow -->
       <div class="lp-stack-wrap">
         <div class="lp-stack-glow" aria-hidden="true"></div>
 
         <div class="lp-stack-card lp-stack-card-1">
           <div class="lp-card-avatar lp-card-avatar-blue" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="17 8 12 3 7 8"></polyline>
-              <line x1="12" y1="3" x2="12" y2="15"></line>
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
             </svg>
           </div>
           <div class="lp-card-body">
-            <div class="lp-card-title"><strong>sales_q4.csv</strong> analyzed successfully</div>
-            <div class="lp-card-sub">Just now &middot; 12,480 rows &middot; 14 columns</div>
+            <div class="lp-card-title"><strong>sales_q4_2026.csv</strong> analyzed</div>
+            <div class="lp-card-sub">12,480 rows &middot; 14 columns &middot; 1.8 MB</div>
           </div>
+          <span class="lp-status-pill">0.3s</span>
         </div>
 
         <div class="lp-stack-card lp-stack-card-2">
           <div class="lp-card-avatar lp-card-avatar-green" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+              <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
           </div>
           <div class="lp-card-body">
-            <div class="lp-card-title"><strong>Summary statistics</strong> generated</div>
-            <div class="lp-card-sub">Mean, median, std dev &amp; missing values</div>
+            <div class="lp-card-title"><strong>Column profiling</strong> complete</div>
+            <div class="lp-card-sub">99.4% completeness &middot; 0 schema errors</div>
           </div>
         </div>
 
@@ -196,14 +337,135 @@
             </svg>
           </div>
           <div class="lp-card-body">
-            <div class="lp-card-title"><strong>Interactive charts</strong> ready</div>
-            <div class="lp-card-sub">Bar, line, histogram &amp; pie plots built</div>
+            <div class="lp-card-title"><strong>4 interactive charts</strong> ready</div>
+            <div class="lp-card-sub">Bar, line, histogram &amp; pie plots</div>
           </div>
         </div>
       </div>
 
     </div>
   </header>
+
+  <!-- Realistic Dashboard Preview Window -->
+  <section id="preview" class="lp-preview-section">
+    <div class="lp-preview-window">
+      <div class="lp-window-chrome">
+        <div class="lp-window-dots" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+        <div class="lp-window-url">clearlytics.app / dashboard &mdash; sales_q4_2026.csv</div>
+        <div class="lp-window-badge">
+          <span class="lp-live-dot"></span> Sample report
+        </div>
+      </div>
+
+      <div class="lp-window-body">
+        <div class="lp-kpi-grid">
+          <div class="lp-kpi-card">
+            <div class="lp-kpi-label">Total rows</div>
+            <div class="lp-kpi-value">12,480</div>
+            <div class="lp-kpi-delta">100% parsed</div>
+          </div>
+          <div class="lp-kpi-card">
+            <div class="lp-kpi-label">Columns</div>
+            <div class="lp-kpi-value">14</div>
+            <div class="lp-kpi-delta">6 numeric &middot; 8 text</div>
+          </div>
+          <div class="lp-kpi-card">
+            <div class="lp-kpi-label">Completeness</div>
+            <div class="lp-kpi-value">99.4%</div>
+            <div class="lp-kpi-delta">0.6% missing</div>
+          </div>
+          <div class="lp-kpi-card">
+            <div class="lp-kpi-label">Processing time</div>
+            <div class="lp-kpi-value">0.3s</div>
+            <div class="lp-kpi-delta">Streamed upload</div>
+          </div>
+        </div>
+
+        <div class="lp-preview-grid">
+          <!-- Crisp SVG Area/Line Chart -->
+          <div class="lp-panel">
+            <div class="lp-panel-head">
+              <span class="lp-panel-title">Monthly revenue trend</span>
+              <span class="lp-panel-meta">Interactive line plot</span>
+            </div>
+            <svg class="lp-chart-svg" viewBox="0 0 520 185" preserveAspectRatio="none" aria-label="Sample revenue trend chart">
+              <defs>
+                <linearGradient id="lpChartFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.28" />
+                  <stop offset="100%" stop-color="#3b82f6" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+              <!-- Grid lines -->
+              <line x1="0" y1="30" x2="520" y2="30" stroke="currentColor" stroke-opacity="0.08" />
+              <line x1="0" y1="75" x2="520" y2="75" stroke="currentColor" stroke-opacity="0.08" />
+              <line x1="0" y1="120" x2="520" y2="120" stroke="currentColor" stroke-opacity="0.08" />
+              <line x1="0" y1="160" x2="520" y2="160" stroke="currentColor" stroke-opacity="0.12" />
+              <!-- Area -->
+              <path d="M 10 132 L 70 116 L 130 124 L 190 92 L 250 100 L 310 66 L 370 76 L 430 42 L 495 54 L 495 160 L 10 160 Z" fill="url(#lpChartFill)" />
+              <!-- Line -->
+              <path d="M 10 132 L 70 116 L 130 124 L 190 92 L 250 100 L 310 66 L 370 76 L 430 42 L 495 54" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+              <!-- Highlighted point -->
+              <circle cx="430" cy="42" r="5.5" fill="#ffffff" stroke="#2563eb" stroke-width="2.5" />
+              <rect x="372" y="8" width="108" height="24" rx="7" fill="#0f1115" />
+              <text x="426" y="24" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="600" font-family="Inter, system-ui, sans-serif">Nov &middot; $142.8k</text>
+              <!-- X axis labels -->
+              <text x="16" y="178" fill="currentColor" fill-opacity="0.5" font-size="10" font-family="Inter, system-ui, sans-serif">Apr</text>
+              <text x="122" y="178" fill="currentColor" fill-opacity="0.5" font-size="10" font-family="Inter, system-ui, sans-serif">Jun</text>
+              <text x="242" y="178" fill="currentColor" fill-opacity="0.5" font-size="10" font-family="Inter, system-ui, sans-serif">Aug</text>
+              <text x="362" y="178" fill="currentColor" fill-opacity="0.5" font-size="10" font-family="Inter, system-ui, sans-serif">Oct</text>
+              <text x="476" y="178" fill="currentColor" fill-opacity="0.5" font-size="10" font-family="Inter, system-ui, sans-serif">Dec</text>
+            </svg>
+          </div>
+
+          <!-- Realistic Column Summary Table -->
+          <div class="lp-panel">
+            <div class="lp-panel-head">
+              <span class="lp-panel-title">Column overview</span>
+              <span class="lp-panel-meta">Auto-detected</span>
+            </div>
+            <table class="lp-mini-table">
+              <thead>
+                <tr>
+                  <th>Column</th>
+                  <th>Type</th>
+                  <th style="text-align: right;">Filled</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>order_date</td>
+                  <td><span class="lp-type-chip">datetime</span></td>
+                  <td style="text-align: right;"><span class="lp-bar-track"><span class="lp-bar-fill" style="width: 100%;"></span></span>100%</td>
+                </tr>
+                <tr>
+                  <td>region</td>
+                  <td><span class="lp-type-chip">string</span></td>
+                  <td style="text-align: right;"><span class="lp-bar-track"><span class="lp-bar-fill" style="width: 99%;"></span></span>99%</td>
+                </tr>
+                <tr>
+                  <td>revenue</td>
+                  <td><span class="lp-type-chip">float64</span></td>
+                  <td style="text-align: right;"><span class="lp-bar-track"><span class="lp-bar-fill" style="width: 100%;"></span></span>100%</td>
+                </tr>
+                <tr>
+                  <td>units_sold</td>
+                  <td><span class="lp-type-chip">int64</span></td>
+                  <td style="text-align: right;"><span class="lp-bar-track"><span class="lp-bar-fill" style="width: 98%;"></span></span>98%</td>
+                </tr>
+                <tr>
+                  <td>margin_pct</td>
+                  <td><span class="lp-type-chip">float64</span></td>
+                  <td style="text-align: right;"><span class="lp-bar-track"><span class="lp-bar-fill" style="width: 99%;"></span></span>99%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <!-- Supported Formats Strip -->
   <section id="formats" class="lp-trust-strip">
@@ -222,123 +484,19 @@
     </div>
   </section>
 
-  <!-- Upload Card Section -->
-  <section id="upload-section" class="lp-upload-section">
-    <div class="lp-upload-card">
-      <div class="lp-section-eyebrow">Upload dataset</div>
-      <h2 class="lp-upload-title">Run instant analytics</h2>
-      <p class="lp-upload-desc">Drop a file below to generate summary statistics, column insights, and interactive visualizations.</p>
-
-      {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-      {% for category, message in messages %}
-      <div class="alert alert-{{ 'danger' if category == 'danger' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' }} py-2 rounded-3 mb-3">
-        {{ message }}
-      </div>
-      {% endfor %}
-      {% endif %}
-      {% endwith %}
-
-      <form id="upload-form" method="post" enctype="multipart/form-data">
-        <div class="mb-4">
-          <div id="drop-zone" class="drop-zone">
-            <span class="drop-zone-icon" aria-hidden="true">📁</span>
-            <span class="drop-zone-text">Drag &amp; drop your dataset here</span>
-            <p class="small text-muted mb-3">or</p>
-            <button type="button" class="lp-btn lp-btn-secondary"
-              onclick="document.getElementById('data_file').click()">Choose file</button>
-            <input type="file" id="data_file" name="data_file" class="form-control-hidden"
-              accept=".csv,.tsv,.json,.ndjson,.jsonl,.xlsx,.xls,.xlsb,.ods,.parquet,.avro,.arrow,.feather,.ipc"
-              required>
-            <div id="file-info" class="file-info-display"></div>
-          </div>
-          <div class="lp-supported-note">
-            Supported: CSV &middot; TSV &middot; JSON &middot; NDJSON &middot; Excel (XLSX/XLS/XLSB/ODS) &middot; Parquet &middot; Avro &middot; Arrow/Feather
-          </div>
-        </div>
-        <button type="submit" class="lp-btn lp-btn-primary lp-btn-lg w-100">Process data</button>
-      </form>
-    </div>
-  </section>
-
-  <!-- Capabilities Grid -->
-  <section id="features" class="lp-features-section">
-    <div class="lp-features-header">
-      <h2 class="lp-features-title">Everything you need in one place</h2>
-      <p class="lp-features-subtitle">Upload once and get clear, actionable insights without writing a single line of code.</p>
-    </div>
-    <div class="lp-features-grid">
-      <div class="lp-feature-card">
-        <div class="lp-feature-icon" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="20" x2="18" y2="10"></line>
-            <line x1="12" y1="20" x2="12" y2="4"></line>
-            <line x1="6" y1="20" x2="6" y2="14"></line>
-          </svg>
-        </div>
-        <div class="lp-feature-label">Descriptive</div>
-        <div class="lp-feature-value">Stats</div>
-        <p class="lp-feature-desc">Automatic count, mean, standard deviation, quartiles, and null checks for every column.</p>
-      </div>
-
-      <div class="lp-feature-card">
-        <div class="lp-feature-icon" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-          </svg>
-        </div>
-        <div class="lp-feature-label">Visual</div>
-        <div class="lp-feature-value">Charts</div>
-        <p class="lp-feature-desc">Interactive Plotly bar, line, histogram, and pie charts ready to zoom and inspect.</p>
-      </div>
-
-      <div class="lp-feature-card">
-        <div class="lp-feature-icon" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-          </svg>
-        </div>
-        <div class="lp-feature-label">Fast</div>
-        <div class="lp-feature-value">Processing</div>
-        <p class="lp-feature-desc">Streamed uploads and efficient columnar parsing built for CSV, Excel, Parquet, and Arrow.</p>
-      </div>
-
-      <div class="lp-feature-card">
-        <div class="lp-feature-icon" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-          </svg>
-        </div>
-        <div class="lp-feature-label">Secure</div>
-        <div class="lp-feature-value">Auth</div>
-        <p class="lp-feature-desc">Isolated per-user storage and password-hashed authentication keep your datasets private.</p>
-      </div>
-    </div>
-  </section>
-
   <!-- Minimal Footer -->
   <footer class="lp-footer">
     <div class="lp-footer-inner">
       <span>clearlytics &mdash; Modern dataset analytics</span>
       <div class="lp-footer-links">
-        <a href="#upload-section">Upload</a>
-        {% if session.get('last_filename') %}
-        <a href="/dashboard">Dashboard</a>
-        {% endif %}
-        <a href="/settings">Settings</a>
+        <a href="#preview">Preview</a>
+        <a href="#formats">Formats</a>
+        <a href="/login">Sign in</a>
+        <a href="/signup">Get started</a>
       </div>
     </div>
   </footer>
-
-  <!-- Loading Overlay -->
-  <div id="loading-overlay">
-    <div class="loader-box">
-      <div class="loader-spinner"></div>
-      <div class="loader-text">Processing dataset&hellip;</div>
-      <div class="small text-muted mt-2">Generating statistics and charts</div>
-    </div>
-  </div>
+  {% endif %}
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
@@ -354,77 +512,75 @@
     const uploadForm = document.getElementById('upload-form');
     const loadingOverlay = document.getElementById('loading-overlay');
 
-    // Prevent default browser file drop behavior
-    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-      document.body.addEventListener(eventName, preventDefaults, false);
-    });
+    if (dropZone && fileInput && uploadForm && loadingOverlay) {
+      ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        document.body.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }, false);
+      });
 
-    function preventDefaults(e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
+      let dragCounter = 0;
 
-    // Smooth drag highlight
-    let dragCounter = 0;
+      dropZone.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragCounter++;
+        dropZone.classList.add('active');
+      }, false);
 
-    dropZone.addEventListener('dragenter', (e) => {
-      e.preventDefault();
-      dragCounter++;
-      dropZone.classList.add('active');
-    }, false);
+      dropZone.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragCounter--;
+        if (dragCounter <= 0) {
+          dragCounter = 0;
+          dropZone.classList.remove('active');
+        }
+      }, false);
 
-    dropZone.addEventListener('dragleave', (e) => {
-      e.preventDefault();
-      dragCounter--;
-      if (dragCounter <= 0) {
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (!dropZone.classList.contains('active')) {
+          dropZone.classList.add('active');
+        }
+      }, false);
+
+      dropZone.addEventListener('drop', (e) => {
         dragCounter = 0;
         dropZone.classList.remove('active');
-      }
-    }, false);
+        const files = e.dataTransfer.files;
+        if (files.length) {
+          fileInput.files = files;
+          updateFileInfo(files[0]);
+        }
+      }, false);
 
-    dropZone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      if (!dropZone.classList.contains('active')) {
-        dropZone.classList.add('active');
-      }
-    }, false);
+      fileInput.addEventListener('change', function () {
+        if (this.files.length) {
+          updateFileInfo(this.files[0]);
+        }
+      });
 
-    dropZone.addEventListener('drop', (e) => {
-      dragCounter = 0;
-      dropZone.classList.remove('active');
-      const files = e.dataTransfer.files;
-      if (files.length) {
-        fileInput.files = files;
-        updateFileInfo(files[0]);
+      function updateFileInfo(file) {
+        const textEl = document.querySelector('.drop-zone-text');
+        if (textEl) textEl.textContent = "File selected:";
+        fileInfo.textContent = file.name;
+        fileInfo.style.display = 'block';
       }
-    }, false);
 
-    fileInput.addEventListener('change', function () {
-      if (this.files.length) {
-        updateFileInfo(this.files[0]);
-      }
-    });
+      uploadForm.addEventListener('submit', function (e) {
+        if (!fileInput.files.length) {
+          e.preventDefault();
+          alert("Please select a file first.");
+          return;
+        }
+        loadingOverlay.style.display = 'flex';
+      });
 
-    function updateFileInfo(file) {
-      document.querySelector('.drop-zone-text').textContent = "File selected:";
-      fileInfo.textContent = file.name;
-      fileInfo.style.display = 'block';
-      document.querySelector('.drop-zone-icon').textContent = '📄';
+      dropZone.addEventListener('click', (e) => {
+        if (e.target.tagName === 'BUTTON' || e.target === fileInput) return;
+        fileInput.click();
+      });
     }
-
-    uploadForm.addEventListener('submit', function (e) {
-      if (!fileInput.files.length) {
-        e.preventDefault();
-        alert("Please select a file first.");
-        return;
-      }
-      loadingOverlay.style.display = 'flex';
-    });
-
-    dropZone.addEventListener('click', (e) => {
-      if (e.target.tagName === 'BUTTON' || e.target === fileInput) return;
-      fileInput.click();
-    });
   </script>
 
 </body>
