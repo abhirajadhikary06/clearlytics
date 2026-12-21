@@ -32,8 +32,14 @@ high-performance WebGL rendering engine and AI-driven insights.
 --------------------------------------------------------------------------------
 * Auth System: 
   - Email/Password login with secure Flask sessions (bcrypt hashing).
+  - Rate-limited auth endpoints and a stronger password policy
+    (8+ characters including a letter and a digit).
   - Accounts activate immediately on signup; users can delete their account from Settings.
-* Multi-format Support: Native processing for .csv, .tsv, .json, .ndjson, .xlsx, .xls, .xlsb, .ods, .parquet, .avro, and .arrow/.feather/.ipc files.
+* Multi-format Support: Native processing for .csv, .tsv, .json, .ndjson, .xlsx, .xls, .xlsb, .ods, .parquet, .avro, and .arrow/.feather/.ipc files; multi-sheet Excel workbooks merge with a source_sheet column.
+* Quality:
+  - Pytest suite under tests/ covering loader formats, multi-sheet Excel,
+    adaptive chart selection, password policy, and health endpoints.
+  - GitHub Actions CI runs the suite on push and pull requests.
 * Advanced Upload UI: 
   - Interactive Drag & Drop zone with scale-up hover effects.
   - Real-time file info display and validation.
@@ -76,6 +82,10 @@ STEP 5: IMMERSIVE ANALYSIS
 ├── app.py              # Main Flask server (Routing & Logic)
 ├── utils/              # Calculation, Insights, and Viz engines
 ├── static/             # Plain-theme CSS and theme JS
+├── scripts/            # Benchmark and setup/diagnostic utilities
+├── sql/                 # Neon schema (neon_setup.sql)
+├── tests/               # Pytest suite
+├── .github/workflows/   # CI pipeline
 ├── templates/          # Jinja2 HTML templates (Login, Settings, Dashboard)
 ├── requirements.txt    # Backend dependencies (Flask, Polars, psycopg2, boto3)
 ├── Procfile            # Cloud deployment instructions (Render/Heroku)

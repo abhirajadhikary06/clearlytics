@@ -10,7 +10,7 @@ Data Studio is a web application for quick data exploration. Upload a dataset (C
 *   **Adaptive Visualization**: Charts are chosen automatically from the dataset's shape — correlation heatmaps and scatters for numeric-heavy data, time-series lines when temporal columns exist, and bar/donut charts for categorical fields, plus a 3D scatter when three or more numeric columns are present.
 *   **Narrative Insights**: Automated max/min/avg and trend summaries for numeric columns.
 *   **Plain UI/UX**: Neutral palette with a blue accent, subtle borders, and full dark mode support.
-*   **Multi-Format Data Engine**: Native support for `.csv`, `.tsv`, `.json`, `.ndjson`, `.xlsx`, `.xls`, `.xlsb`, `.ods`, `.parquet`, `.avro`, `.arrow`/`.feather`/`.ipc` with multithreaded Polars parsing.
+*   **Multi-Format Data Engine**: Native support for `.csv`, `.tsv`, `.json`, `.ndjson`, `.xlsx`, `.xls`, `.xlsb`, `.ods`, `.parquet`, `.avro`, `.arrow`/`.feather`/`.ipc` with multithreaded Polars parsing; multi-sheet Excel workbooks are merged into one frame with a `source_sheet` column.
 *   **Cloud Dataset Archival**: Non-blocking background uploads to S3-compatible object storage (Neon Object Storage, R2, B2, or AWS S3).
 
 ---
@@ -37,9 +37,11 @@ Data Studio is a web application for quick data exploration. Upload a dataset (C
 ├── utils/              # Calculation, insights, and viz engines
 ├── static/             # Plain-theme CSS and theme JS
 ├── templates/          # Jinja2 HTML templates (Auth, Dashboard, Settings)
+├── scripts/            # Benchmarks and setup/diagnostic utilities
+├── sql/                # Database schema (neon_setup.sql)
+├── tests/              # Pytest suite (loader formats, adaptive charts, policy, health)
+├── .github/workflows/ # CI: pytest on push and pull requests
 ├── uploads/            # Transient local copies of uploaded files
-├── neon_setup.sql      # SQL schema for the Neon database
-├── benchmark.py        # Polars pipeline timing benchmark
 ├── requirements.txt    # Python dependencies
 ├── Procfile            # Cloud deployment entrypoint (gunicorn)
 └── .env                # Environment secrets and credentials
@@ -90,7 +92,15 @@ FLASK_SECRET_KEY="your_random_secret_key"
 ```
 
 ### 5. Database Setup
-Run the queries in `neon_setup.sql` against your Neon database (via the Neon SQL Editor or `psycopg2`) to create the `users` table and its `updated_at` trigger.
+Run the queries in `sql/neon_setup.sql` against your Neon database — or simply run `python scripts/setup_database.py`.
+
+### 6. Tests
+Install dev dependencies and run the suite:
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+CI runs the same suite on every push and pull request via `.github/workflows/ci.yml`.
 
 ---
 

@@ -29,6 +29,8 @@ dist-ssr
 
 # Local data uploads
 uploads/
+benchmark_data/
+.pytest_cache/
 static/charts/*.png
 static/charts/*.json
 __pycache__/

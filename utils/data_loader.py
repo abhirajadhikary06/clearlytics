@@ -30,6 +30,53 @@ def _resolve_source(
     raise ValueError("Either file_path or file_content must be provided.")
 
 
+def _load_excel(source) -> pl.DataFrame:
+    """Read an Excel-family workbook.
+
+    Single-sheet workbooks load as-is. Multi-sheet workbooks are merged into
+    one frame with a `source_sheet` column naming each row's origin sheet
+    (schemas may differ; polars `diagonal` concat fills missing columns).
+    """
+    import fastexcel
+
+    # Normalize to bytes: fastexcel/calamine accept raw bytes, and polars'
+    # multi-sheet selection works from the same payload for paths and uploads.
+    if hasattr(source, "read"):
+        raw = source.read()
+    else:
+        from pathlib import Path
+        raw = Path(source).read_bytes()
+
+    sheet_names = fastexcel.read_excel(raw).sheet_names
+
+    frames = pl.read_excel(raw, sheet_name=list(sheet_names))
+
+    if isinstance(frames, pl.DataFrame):
+        return frames
+
+    tagged = [
+        frames[name].with_columns(pl.lit(name).alias("source_sheet"))
+        for name in frames
+        if frames[name] is not None and frames[name].height > 0
+    ]
+    if not tagged:
+        raise ValueError("The uploaded file appears to be empty.")
+
+    if len(tagged) == 1:
+        sheet_name = tagged[0].get_column("source_sheet")[0]
+        merged = tagged[0].drop("source_sheet")
+        logger.info("Excel workbook: single sheet '%s' loaded", sheet_name)
+        return merged
+
+    merged = pl.concat(tagged, how="diagonal")
+    logger.info(
+        "Excel workbook: merged %d sheets (%s)",
+        len(tagged),
+        ", ".join(sorted(frames)),
+    )
+    return merged
+
+
 def load_dataset(
     file_path: Optional[str] = None,
     file_content: Optional[bytes] = None,
@@ -44,7 +91,8 @@ def load_dataset(
       - Parquet                – read_parquet
       - Avro                   – read_avro
       - Arrow IPC / Feather    – read_ipc
-      - XLSX / XLS / XLSB / ODS – calamine-based reader (fastexcel)
+      - XLSX / XLS / XLSB / ODS – calamine-based reader (fastexcel); multi-sheet
+        workbooks are merged with a source_sheet column identifying origin
     """
     ext, source = _resolve_source(file_path, file_content, filename)
 
@@ -64,7 +112,7 @@ def load_dataset(
         df = pl.read_ipc(source)
     elif ext in (".xlsx", ".xls", ".xlsb", ".ods"):
         try:
-            df = pl.read_excel(source)
+            df = _load_excel(source)
         except ImportError as err:
             raise ImportError(
                 "Excel-family support (.xlsx/.xls/.xlsb/.ods) requires the 'fastexcel' package. "

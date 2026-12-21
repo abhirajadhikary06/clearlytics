@@ -27,6 +27,10 @@ from flask import (
 # pyrefly: ignore [missing-import]
 from flask_compress import Compress
 # pyrefly: ignore [missing-import]
+from flask_limiter import Limiter
+# pyrefly: ignore [missing-import]
+from flask_limiter.util import get_remote_address
+# pyrefly: ignore [missing-import]
 from werkzeug.utils import secure_filename
 # pyrefly: ignore [missing-import]
 from dotenv import load_dotenv
@@ -293,6 +297,35 @@ def upload_too_large(_err):
     return redirect(url_for("index"))
 
 
+@app.errorhandler(429)
+def rate_limited(_err):
+    flash("Too many attempts. Please wait a minute and try again.", "warning")
+    return redirect(request.referrer or url_for("login"))
+
+
+# --- Rate limiting (auth endpoints only; swaps to redis when configured) ---
+
+limiter = Limiter(
+    get_remote_address,
+    app=app,
+    default_limits=[],
+    storage_uri=os.getenv("RATELIMIT_STORAGE_URI", "memory://"),
+)
+
+
+# --- Password policy --------------------------------------------------------
+
+def _password_problems(password: str) -> str | None:
+    """Return the first unmet policy requirement, or None when acceptable."""
+    if len(password) < 8:
+        return "at least 8 characters"
+    if not any(c.isdigit() for c in password):
+        return "at least one digit"
+    if not any(c.isalpha() for c in password):
+        return "at least one letter"
+    return None
+
+
 # --- Request access log -----------------------------------------------------
 
 @app.before_request
@@ -328,6 +361,7 @@ def allowed_file(filename: str) -> bool:
 # ---------------------------------------------------------------------------
 
 @app.route("/login", methods=["GET", "POST"])
+@limiter.limit("5/minute", methods=["POST"])
 def login():
     if request.method == "POST":
         email    = request.form.get("email", "").strip().lower()
@@ -356,14 +390,16 @@ def login():
 
 
 @app.route("/signup", methods=["GET", "POST"])
+@limiter.limit("3/minute", methods=["POST"])
 def signup():
     if request.method == "POST":
         email     = request.form.get("email", "").strip().lower()
         password  = request.form.get("password", "")
         full_name = request.form.get("full_name", "").strip()
 
-        if len(password) < 6:
-            flash("Password must be at least 6 characters.", "danger")
+        policy_problem = _password_problems(password)
+        if policy_problem:
+            flash(f"Password needs {policy_problem}.", "danger")
             return redirect(url_for("signup"))
 
         try:
