@@ -1,3 +1,5 @@
+import base64
+import hmac
 import os
 import shutil
 import threading
@@ -18,6 +20,7 @@ from flask import (
     Flask,
     flash,
     g,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -37,6 +40,8 @@ from dotenv import load_dotenv
 
 from utils.timing import stage_timer, report_timings
 from utils.data_loader import load_dataset
+from utils.api import analysis_payload, normalize_preview_rows
+from utils.sources import SourceError, available_sources, load_source
 from utils.analysis import (
     basic_statistics,
     column_overview,
@@ -285,20 +290,35 @@ app = Flask(__name__)
 Compress(app)
 app.config["UPLOAD_FOLDER"] = str(UPLOAD_FOLDER)
 app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY", "change-this-secret-key")
+app.config["API_KEY"] = os.getenv("CLEARLYTICS_API_KEY") or os.getenv("API_KEY")
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=365)
 # Upload size cap; oversized requests are rejected before the handler runs
 app.config["MAX_CONTENT_LENGTH"] = int(os.getenv("MAX_UPLOAD_MB", "100")) * 1024 * 1024
 
 
+def _api_requested() -> bool:
+    return request.path == "/api" or request.path.startswith("/api/")
+
+
+def _api_error(message: str, status: int, code: str):
+    return jsonify({"error": message, "code": code}), status
+
+
 @app.errorhandler(413)
 def upload_too_large(_err):
     max_mb = app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
+    if _api_requested():
+        return _api_error(
+            f"The upload exceeds the {max_mb} MB limit.", 413, "payload_too_large"
+        )
     flash(f"That file is too large. The maximum upload size is {max_mb} MB.", "danger")
     return redirect(url_for("index"))
 
 
 @app.errorhandler(429)
 def rate_limited(_err):
+    if _api_requested():
+        return _api_error("Too many requests. Please try again later.", 429, "rate_limited")
     flash("Too many attempts. Please wait a minute and try again.", "warning")
     return redirect(request.referrer or url_for("login"))
 
@@ -348,6 +368,32 @@ def login_required(f):
             flash("Please log in to access this page.", "warning")
             return redirect(url_for("login"))
         return f(*args, **kwargs)
+    return decorated
+
+
+def api_auth_required(f):
+    """Allow an existing web session or a configured bearer/API key."""
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if "user" in session:
+            return f(*args, **kwargs)
+
+        expected = app.config.get("API_KEY") or os.getenv("CLEARLYTICS_API_KEY") or os.getenv("API_KEY")
+        authorization = request.headers.get("Authorization", "")
+        supplied = None
+        if authorization.startswith("Bearer "):
+            supplied = authorization[7:].strip()
+        elif request.headers.get("X-API-Key"):
+            supplied = request.headers.get("X-API-Key", "").strip()
+        if expected and supplied and hmac.compare_digest(
+            str(expected).encode("utf-8"), supplied.encode("utf-8")
+        ):
+            return f(*args, **kwargs)
+        return _api_error(
+            "Authentication required. Use a logged-in session or a valid API key.",
+            401,
+            "authentication_required",
+        )
     return decorated
 
 
@@ -595,6 +641,144 @@ def new_file():
         storage_delete(user_id, filename)
     session.pop("last_filename", None)
     return redirect(url_for("index"))
+
+
+# ---------------------------------------------------------------------------
+# Routes – Programmatic sources, uploads & analysis
+# ---------------------------------------------------------------------------
+
+def _api_dataset_error(exc: Exception):
+    if isinstance(exc, SourceError):
+        return _api_error(str(exc), 400, "source_error")
+    if isinstance(exc, (ValueError, ImportError)):
+        return _api_error(str(exc), 400, "invalid_dataset")
+    logger.exception("Programmatic analysis failed")
+    return _api_error("The dataset could not be analyzed.", 500, "analysis_failed")
+
+
+def _api_analysis_response(df, filename=None, source=None, options=None):
+    options = options or {}
+    try:
+        preview_rows = normalize_preview_rows(
+            options.get("preview_rows", request.args.get("preview_rows", 20))
+        )
+        include_charts = options.get("include_charts", True)
+        if isinstance(include_charts, str):
+            include_charts = include_charts.strip().lower() not in {
+                "0", "false", "no", "off"
+            }
+        else:
+            include_charts = bool(include_charts)
+        payload = analysis_payload(
+            df,
+            filename=filename,
+            source=source,
+            preview_rows=preview_rows,
+            include_charts=include_charts,
+        )
+    except ValueError as exc:
+        return _api_error(str(exc), 400, "invalid_analysis_options")
+    except Exception:
+        logger.exception("API response generation failed")
+        return _api_error("The analysis response could not be generated.", 500, "analysis_failed")
+    return jsonify(payload), 200
+
+
+def _api_upload_response():
+    file = request.files.get("data_file") or request.files.get("file")
+    if file is None or not file.filename:
+        return _api_error(
+            "Choose a file using the data_file or file multipart field.",
+            400,
+            "file_required",
+        )
+    filename = secure_filename(file.filename)
+    if not filename or not allowed_file(filename):
+        return _api_error(
+            "Unsupported file type. Use a format supported by the web uploader.",
+            415,
+            "unsupported_file_type",
+        )
+    try:
+        df = load_dataset(file_content=file.read(), filename=filename)
+    except Exception as exc:
+        return _api_dataset_error(exc)
+    return _api_analysis_response(df, filename=filename)
+
+
+@app.route("/api/v1/sources", methods=["GET"])
+@app.route("/api/sources", methods=["GET"])
+@api_auth_required
+def api_sources():
+    return jsonify({"sources": available_sources()}), 200
+
+
+@app.route("/api/v1/upload", methods=["POST"])
+@app.route("/api/upload", methods=["POST"])
+@api_auth_required
+def api_upload():
+    return _api_upload_response()
+
+
+@app.route("/api/v1/analyze", methods=["POST"])
+@app.route("/api/analyze", methods=["POST"])
+@api_auth_required
+def api_analyze():
+    if request.files:
+        return _api_upload_response()
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return _api_error(
+            "Send a JSON object containing a source or file_content.",
+            400,
+            "invalid_json",
+        )
+
+    source = payload.get("source")
+    if source is None and payload.get("type"):
+        # Also accept a flat source object for simple curl commands.
+        source = {
+            key: value
+            for key, value in payload.items()
+            if key not in {"preview_rows", "include_charts"}
+        }
+
+    try:
+        if source is not None:
+            df = load_source(source)
+            source_metadata = (
+                {"type": source.get("type") or source.get("source_type")}
+                if isinstance(source, dict)
+                else None
+            )
+            filename = source.get("filename") if isinstance(source, dict) else None
+            return _api_analysis_response(
+                df, filename=filename, source=source_metadata, options=payload
+            )
+
+        encoded = payload.get("file_content")
+        if encoded is None:
+            return _api_error(
+                "Provide a source object or a base64 file_content and filename.",
+                400,
+                "source_required",
+            )
+        if not isinstance(encoded, str):
+            raise ValueError("file_content must be a base64 string.")
+        try:
+            raw = base64.b64decode(encoded, validate=True)
+        except Exception as exc:
+            raise ValueError("file_content is not valid base64.") from exc
+        filename = secure_filename(str(payload.get("filename") or "upload.csv"))
+        if not filename or not allowed_file(filename):
+            return _api_error(
+                "Unsupported or missing filename extension.", 415, "unsupported_file_type"
+            )
+        df = load_dataset(file_content=raw, filename=filename)
+        return _api_analysis_response(df, filename=filename, options=payload)
+    except Exception as exc:
+        return _api_dataset_error(exc)
 
 
 @app.route("/health")

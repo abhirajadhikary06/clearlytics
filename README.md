@@ -12,6 +12,7 @@ Clearlytics is a web application for quick data exploration. Upload a dataset (C
 *   **Plain UI/UX**: Neutral palette with a blue accent, subtle borders, and full dark mode support.
 *   **Multi-Format Data Engine**: Native support for `.csv`, `.tsv`, `.json`, `.ndjson`, `.xlsx`, `.xls`, `.xlsb`, `.ods`, `.parquet`, `.avro`, `.arrow`/`.feather`/`.ipc` with multithreaded Polars parsing; multi-sheet Excel workbooks are merged into one frame with a `source_sheet` column.
 *   **Cloud Dataset Archival**: Non-blocking background uploads to S3-compatible object storage (Neon Object Storage, R2, B2, or AWS S3).
+*   **Remote Sources and JSON API**: Analyze Google Sheets, read-only PostgreSQL queries/tables, and S3 objects, or upload files programmatically.
 
 ---
 
@@ -120,6 +121,84 @@ gunicorn app:app --bind 0.0.0.0:$PORT
 ```
 
 ---
+
+## Remote Sources and JSON API
+
+The API accepts the same file formats as the web uploader and returns JSON-safe previews, column statistics, narrative insights, and Plotly chart specifications.
+
+### Authentication
+
+Use an existing logged-in browser session, or set `CLEARLYTICS_API_KEY` and send it as a bearer token or `X-API-Key` header. API requests without either method receive a JSON `401` response.
+
+### Programmatic upload
+
+`POST /api/v1/upload` (alias: `/api/upload`) accepts multipart field `data_file` or `file`:
+
+```bash
+curl -X POST http://127.0.0.1:5000/api/v1/upload \
+  -H "Authorization: Bearer $CLEARLYTICS_API_KEY" \
+  -F "data_file=@data.csv"
+```
+
+For JSON-only clients, `POST /api/v1/analyze` also accepts base64 content:
+
+```json
+{
+  "file_content": "aWQsdmFsdWUKMSwxMAoyLDIwCg==",
+  "filename": "data.csv",
+  "preview_rows": 20,
+  "include_charts": true
+}
+```
+
+### Remote sources
+
+`POST /api/v1/analyze` (alias: `/api/analyze`) accepts a `source` object. A flat object with `type` at the top level is also accepted.
+
+Google Sheets (use an OAuth access token, a public-sheet API key, or service-account credentials):
+
+```json
+{
+  "source": {
+    "type": "google_sheets",
+    "spreadsheet_id": "your-spreadsheet-id",
+    "sheet": "Sheet1"
+  }
+}
+```
+
+Set `GOOGLE_SHEETS_ACCESS_TOKEN`, `GOOGLE_SHEETS_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`, or `GOOGLE_SERVICE_ACCOUNT_FILE`. If `sheet` is omitted, the first sheet is read. `range` can be supplied instead of `sheet`.
+
+PostgreSQL (a single read-only `SELECT`/`WITH` query or a table):
+
+```json
+{
+  "source": {
+    "type": "postgresql",
+    "dsn": "postgresql://user:password@host/database",
+    "query": "SELECT * FROM sales",
+    "max_rows": 10000
+  }
+}
+```
+
+Use `table` and optional `schema` instead of `query` for a table. The DSN can instead come from `POSTGRES_URL` or `POSTGRES_DSN`; the authentication database URL is deliberately not reused. Connections are read-only and results are row-limited.
+
+S3 (the key extension selects the existing Polars reader):
+
+```json
+{
+  "source": {
+    "type": "s3",
+    "bucket": "your-bucket",
+    "key": "datasets/sales.csv"
+  }
+}
+```
+
+An `s3://bucket/key` URI can be supplied as `uri`. S3 uses the standard AWS credential chain and the existing `AWS_*`/`STORAGE_*` endpoint settings; `max_bytes` defaults to 100 MB.
+
+All analysis endpoints accept `preview_rows` (0–100, default 20) and `include_charts` (default true). `GET /api/v1/sources` lists supported source types and whether environment configuration is present, without exposing credentials.
 
 ## Contributing
 Contributions are welcome! Please feel free to submit a Pull Request or open an issue for any bugs or feature requests.
