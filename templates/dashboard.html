@@ -187,14 +187,14 @@
           {% set badge = 'Chart' %}
         {% endif %}
 
-        <div class="{{ 'col-12' if is_wide else 'col-lg-6' }} chart-grid-item" data-category="{{ cat }}">
+        <div class="col-12 col-md-6 col-xl-4 chart-grid-item" data-category="{{ cat }}">
           <div class="modern-chart-card">
             <div class="modern-chart-head">
               <div>
                 <div class="modern-chart-meta">
                   <span class="chart-type-badge">{{ badge }}</span>
                 </div>
-                <h3 class="modern-chart-title">{{ chart.title }}</h3>
+                <h3 class="modern-chart-title" style="font-size: 0.88rem;">{{ chart.title }}</h3>
               </div>
               <div class="modern-chart-actions">
                 <button type="button" class="chart-icon-btn" data-action="download" data-key="{{ chart.key }}" title="Download PNG" aria-label="Download PNG">
@@ -688,10 +688,21 @@
           try {
             const firstType = plotData.data?.[0]?.type;
             if (firstType === 'scatter3d') {
+              const t = themeTokens();
               if (window.Plotly) {
-                plotData.layout.paper_bgcolor = 'rgba(0,0,0,0)';
-                plotData.layout.plot_bgcolor = 'rgba(0,0,0,0)';
-                Plotly.newPlot(el.id, plotData.data, plotData.layout, { responsive: true, displaylogo: false });
+                const cleanLayout = Object.assign({}, plotData.layout, {
+                  title: '',
+                  margin: { l: 0, r: 0, b: 0, t: 0 },
+                  paper_bgcolor: 'rgba(0,0,0,0)',
+                  plot_bgcolor: 'rgba(0,0,0,0)',
+                  scene: Object.assign({}, plotData.layout.scene || {}, {
+                    bgcolor: 'rgba(0,0,0,0)',
+                    xaxis: { color: t.muted, gridcolor: t.grid, showbackground: false, title: plotData.layout.scene?.xaxis_title || '' },
+                    yaxis: { color: t.muted, gridcolor: t.grid, showbackground: false, title: plotData.layout.scene?.yaxis_title || '' },
+                    zaxis: { color: t.muted, gridcolor: t.grid, showbackground: false, title: plotData.layout.scene?.zaxis_title || '' },
+                  })
+                });
+                Plotly.newPlot(el.id, plotData.data, cleanLayout, { responsive: true, displaylogo: false, displayModeBar: false });
               }
               return;
             }
@@ -708,6 +719,7 @@
               instances.set(key, inst);
             }
             inst.setOption(option, true);
+            requestAnimationFrame(() => inst.resize());
           } catch (e) {
             console.error('Chart render error for', key, e);
             el.innerHTML = "<p class='p-3 text-muted small'>Failed to render chart.</p>";

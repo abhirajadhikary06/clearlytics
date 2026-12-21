@@ -920,12 +920,14 @@ body::-webkit-scrollbar-thumb {
 
 .echarts-box {
   width: 100%;
-  height: 340px;
-  flex: 1;
+  height: 250px;
+  min-height: 250px;
+  flex: 0 0 auto;
 }
 
 .echarts-box-tall {
-  height: 390px;
+  height: 250px;
+  min-height: 250px;
 }
 
 /* Fullscreen chart modal */
