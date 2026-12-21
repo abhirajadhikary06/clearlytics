@@ -239,11 +239,86 @@ body.landing-body {
   margin-right: 0.25rem;
 }
 
-/* --- Orbital Hero Stage --- */
+/* --- Orbital Hero Stage with Multi-Point Ambient Blur Lighting --- */
 .lp-hero {
   position: relative;
   overflow: hidden;
-  padding: 4.25rem 1.5rem 2.5rem;
+  padding: 4.5rem 1.5rem 3rem;
+}
+
+.lp-hero-lights {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.lp-light {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(95px);
+  will-change: transform;
+}
+
+.lp-light-top-left {
+  width: 520px;
+  height: 360px;
+  top: -110px;
+  left: 6%;
+  background: radial-gradient(ellipse at center, rgba(59, 130, 246, 0.22) 0%, transparent 70%);
+}
+
+.lp-light-top-right {
+  width: 500px;
+  height: 340px;
+  top: -80px;
+  right: 5%;
+  background: radial-gradient(ellipse at center, rgba(99, 102, 241, 0.16) 0%, transparent 70%);
+}
+
+.lp-light-center {
+  width: 620px;
+  height: 300px;
+  top: 48%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.2) 0%, rgba(59, 130, 246, 0.12) 45%, transparent 74%);
+}
+
+[data-theme="dark"] .lp-light-top-left {
+  background: radial-gradient(ellipse at center, rgba(59, 130, 246, 0.26) 0%, transparent 70%);
+}
+
+[data-theme="dark"] .lp-light-top-right {
+  background: radial-gradient(ellipse at center, rgba(99, 102, 241, 0.2) 0%, transparent 70%);
+}
+
+[data-theme="dark"] .lp-light-center {
+  background: radial-gradient(ellipse at center, rgba(14, 165, 233, 0.2) 0%, rgba(59, 130, 246, 0.14) 48%, transparent 74%);
+}
+
+.lp-preview-section {
+  position: relative;
+}
+
+.lp-preview-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 82%;
+  height: 70%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, var(--lp-glow) 0%, var(--lp-glow-secondary) 46%, transparent 74%);
+  filter: blur(75px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.lp-preview-window {
+  position: relative;
+  z-index: 1;
 }
 
 .lp-orbit-stage {
