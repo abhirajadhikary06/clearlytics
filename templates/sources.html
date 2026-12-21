@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Remote sources — clearlytics</title>
+  <title>Sources — clearlytics</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -18,9 +19,17 @@
       }
     })();
   </script>
-  <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
 </head>
+
 <body>
+  <!-- Soft Ambient Blur Lighting -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb ambient-orb-1"></div>
+    <div class="ambient-orb ambient-orb-2"></div>
+    <div class="ambient-orb ambient-orb-3"></div>
+  </div>
+
+  <!-- Navbar -->
   <nav class="app-nav">
     <div class="app-nav-inner">
       <a class="app-brand" href="{{ url_for('index') }}">
@@ -35,129 +44,447 @@
         <span>clearlytics</span>
       </a>
       <div class="app-nav-actions">
+        <button type="button" class="theme-toggle" role="switch" aria-checked="false"
+          aria-label="Toggle dark mode"></button>
         <a href="{{ url_for('index') }}" class="btn-ghost-pill">Upload</a>
-        <a href="{{ url_for('sources') }}" class="btn-ghost-pill">Sources</a>
         <a href="{{ url_for('settings') }}" class="btn-neo-outline">Settings</a>
-        <button type="button" class="theme-toggle" role="switch" aria-checked="false" aria-label="Toggle dark mode"></button>
       </div>
     </div>
   </nav>
 
-  <main class="dash-container py-4">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, message in messages %}
-        <div class="alert alert-{{ 'danger' if category == 'danger' else 'warning' if category == 'warning' else 'success' }}" role="alert">
-          {{ message }}
-        </div>
-      {% endfor %}
-    {% endwith %}
+  <!-- Auto-dismissing Toast Stack -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="toast-stack" aria-live="polite" aria-atomic="true">
+    {% for category, message in messages %}
+    {% set t_type = 'danger' if category == 'danger' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' %}
+    <div class="flash-toast flash-toast-{{ t_type }}" role="status">
+      <span class="flash-toast-icon" aria-hidden="true">
+        {% if t_type == 'success' %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        {% elif t_type == 'danger' %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        {% else %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        {% endif %}
+      </span>
+      <span class="flash-toast-msg">{{ message }}</span>
+      <button type="button" class="flash-toast-close" aria-label="Dismiss">&times;</button>
+      <span class="flash-toast-progress" aria-hidden="true"></span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
 
-    <div class="dash-header mb-4">
+  <main class="src-shell">
+    <!-- Header -->
+    <div class="src-header">
       <div>
         <div class="auth-header-tag">Remote connectors</div>
-        <h1 class="hero-heading">Analyze a remote source</h1>
-        <p class="text-muted mb-0">Load Google Sheets, PostgreSQL, or S3 data into the same interactive dashboard used for file uploads.</p>
+        <h1 class="hero-heading">Connect a data source</h1>
+        <p class="text-muted mb-0">Pick a connector below to load live data straight into your analytics dashboard.</p>
       </div>
-      <a href="{{ url_for('api_sources') }}" class="btn-neo-outline">API source status</a>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <a href="{{ url_for('api_sources') }}" class="btn-ghost-pill">API status</a>
+        <a href="{{ url_for('index') }}" class="btn-neo-outline">File upload</a>
+      </div>
     </div>
 
-    <div class="row g-4">
-      <div class="col-lg-6">
-        <section class="neo-box h-100 p-4">
-          <div class="auth-header-tag mb-2">Google Sheets</div>
-          <h2 class="section-heading">Read a spreadsheet</h2>
-          <p class="text-muted small">Use a spreadsheet ID or URL. If no sheet is named, the first sheet is read.</p>
-          <form method="post" action="{{ url_for('sources') }}">
-            <input type="hidden" name="source_type" value="google_sheets">
-            <div class="mb-3">
-              <label for="google-spreadsheet" class="form-label">Spreadsheet ID or URL</label>
-              <input id="google-spreadsheet" class="form-control" name="spreadsheet_id" required>
-            </div>
-            <div class="mb-3">
+    <!-- Compact Animated Connector Picker -->
+    <div class="src-picker-grid" role="tablist" aria-label="Data source connectors">
+      <button type="button" class="src-tile is-active" data-source-tab="google_sheets" role="tab" aria-selected="true" style="--tile-color: #16a34a;">
+        <span class="src-tile-check" aria-hidden="true"></span>
+        <span class="src-tile-logo" aria-hidden="true">
+          <!-- Google Sheets Logo SVG -->
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <rect x="8" y="12" width="8" height="6" rx="1" />
+            <line x1="8" y1="15" x2="16" y2="15" />
+            <line x1="12" y1="12" x2="12" y2="18" />
+          </svg>
+        </span>
+        <div>
+          <div class="src-tile-name">Google Sheets</div>
+          <div class="src-tile-sub">Spreadsheets</div>
+        </div>
+      </button>
+
+      <button type="button" class="src-tile" data-source-tab="postgresql" role="tab" aria-selected="false" style="--tile-color: #3b82f6;">
+        <span class="src-tile-check" aria-hidden="true"></span>
+        <span class="src-tile-logo" aria-hidden="true">
+          <!-- PostgreSQL Database Logo SVG -->
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="5" rx="9" ry="3" />
+            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
+            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+          </svg>
+        </span>
+        <div>
+          <div class="src-tile-name">PostgreSQL</div>
+          <div class="src-tile-sub">Neon, Supabase &amp; SQL</div>
+        </div>
+      </button>
+
+      <button type="button" class="src-tile" data-source-tab="s3" role="tab" aria-selected="false" style="--tile-color: #f97316;">
+        <span class="src-tile-check" aria-hidden="true"></span>
+        <span class="src-tile-logo" aria-hidden="true">
+          <!-- Amazon S3 Cube/Bucket Logo SVG -->
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+            <line x1="12" y1="22.08" x2="12" y2="12" />
+          </svg>
+        </span>
+        <div>
+          <div class="src-tile-name">Amazon S3</div>
+          <div class="src-tile-sub">Object storage</div>
+        </div>
+      </button>
+
+      <button type="button" class="src-tile" data-source-tab="api" role="tab" aria-selected="false" style="--tile-color: #8b5cf6;">
+        <span class="src-tile-check" aria-hidden="true"></span>
+        <span class="src-tile-logo" aria-hidden="true">
+          <!-- JSON API Logo SVG -->
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6" />
+            <polyline points="8 6 2 12 8 18" />
+          </svg>
+        </span>
+        <div>
+          <div class="src-tile-name">JSON API</div>
+          <div class="src-tile-sub">Scripts &amp; CLI</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- Single Focused Connection Card -->
+    <div class="src-panel-card">
+      <!-- Google Sheets Pane -->
+      <div class="src-pane is-active" data-source-pane="google_sheets" style="--tile-color: #16a34a;">
+        <div class="src-pane-head">
+          <span class="src-pane-logo" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <rect x="8" y="12" width="8" height="6" rx="1" />
+              <line x1="8" y1="15" x2="16" y2="15" />
+              <line x1="12" y1="12" x2="12" y2="18" />
+            </svg>
+          </span>
+          <div>
+            <h2 class="src-pane-title">Google Sheets</h2>
+            <p class="src-pane-desc">Paste a spreadsheet ID or URL. Leave sheet name blank to read the first tab.</p>
+          </div>
+        </div>
+
+        <form method="post" action="{{ url_for('sources') }}" class="src-form">
+          <input type="hidden" name="source_type" value="google_sheets">
+          <div class="mb-3">
+            <label for="google-spreadsheet" class="form-label">Spreadsheet ID or URL</label>
+            <input id="google-spreadsheet" class="form-control" name="spreadsheet_id"
+              placeholder="https://docs.google.com/spreadsheets/d/..." required>
+          </div>
+          <div class="row g-3 mb-4">
+            <div class="col-md-5">
               <label for="google-sheet" class="form-label">Sheet name (optional)</label>
               <input id="google-sheet" class="form-control" name="sheet_name" placeholder="Sheet1">
             </div>
-            <div class="mb-3">
+            <div class="col-md-7">
               <label for="google-token" class="form-label">OAuth access token (optional)</label>
-              <input id="google-token" type="password" class="form-control" name="access_token" autocomplete="off">
-              <div class="form-text">Leave blank to use GOOGLE_SHEETS_ACCESS_TOKEN, an API key, or service-account configuration.</div>
+              <input id="google-token" type="password" class="form-control" name="access_token"
+                autocomplete="off" placeholder="Uses env credentials if blank">
             </div>
-            <button type="submit" class="btn-neo w-100">Analyze Google Sheet</button>
-          </form>
-        </section>
+          </div>
+          <button type="submit" class="btn-neo w-100 py-2">Analyze Google Sheet</button>
+        </form>
       </div>
 
-      <div class="col-lg-6">
-        <section class="neo-box h-100 p-4">
-          <div class="auth-header-tag mb-2">PostgreSQL</div>
-          <h2 class="section-heading">Run a read-only query</h2>
-          <p class="text-muted small">Provide one SELECT/WITH query or a table. Use a dedicated read-only DSN; the authentication database is not reused.</p>
-          <form method="post" action="{{ url_for('sources') }}">
-            <input type="hidden" name="source_type" value="postgresql">
-            <div class="mb-3">
-              <label for="postgres-dsn" class="form-label">DSN (optional with POSTGRES_URL)</label>
-              <input id="postgres-dsn" type="password" class="form-control" name="dsn" autocomplete="off" placeholder="postgresql://user:password@host/database">
+      <!-- PostgreSQL Pane (with Neon, Supabase, Standard & AWS RDS presets) -->
+      <div class="src-pane" data-source-pane="postgresql" id="pg-pane" style="--tile-color: #3b82f6;">
+        <div class="src-pane-head">
+          <span class="src-pane-logo" id="pg-pane-logo" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <ellipse cx="12" cy="5" rx="9" ry="3" />
+              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
+              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+            </svg>
+          </span>
+          <div>
+            <h2 class="src-pane-title" id="pg-pane-title">PostgreSQL</h2>
+            <p class="src-pane-desc">Choose a Postgres provider and run a read-only SELECT query or inspect a table. Auth DB is never reused.</p>
+          </div>
+        </div>
+
+        <!-- Provider Sub-Selector -->
+        <div class="pg-provider-row" role="group" aria-label="PostgreSQL provider presets">
+          <button type="button" class="pg-provider-btn is-active" data-pg-provider="postgres" style="--pv-color: #3b82f6;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <ellipse cx="12" cy="5" rx="9" ry="3" />
+              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
+              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+            </svg>
+            Postgres
+          </button>
+
+          <button type="button" class="pg-provider-btn" data-pg-provider="neon" style="--pv-color: #00e599;">
+            <!-- Neon stylized geometric logo -->
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-2.56 1.06L13 15.12V19a2 2 0 0 1-2 2H6.5A2.5 2.5 0 0 1 4 18.5v-13zm3 .5v12h3v-6.5a1.5 1.5 0 0 1 2.56-1.06L17 14.88V6H7z" />
+            </svg>
+            Neon
+          </button>
+
+          <button type="button" class="pg-provider-btn" data-pg-provider="supabase" style="--pv-color: #3ecf8e;">
+            <!-- Supabase lightning logo -->
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M13.3 21.5c-.55.7-1.67.32-1.68-.57l-.14-8.18H4.68c-.88 0-1.37-1.02-.82-1.71L10.7 2.5c.55-.7 1.67-.32 1.68.57l.14 8.18h6.8c.88 0 1.37 1.02.82 1.71l-6.84 8.54z" />
+            </svg>
+            Supabase
+          </button>
+
+          <button type="button" class="pg-provider-btn" data-pg-provider="rds" style="--pv-color: #f59e0b;">
+            <!-- AWS RDS cloud-db logo -->
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+            </svg>
+            AWS RDS
+          </button>
+        </div>
+
+        <div class="pg-provider-tip" id="pg-provider-tip" style="--pv-color: #3b82f6;">
+          <span class="pg-provider-tip-dot" aria-hidden="true"></span>
+          <span id="pg-provider-tip-text">Use a dedicated read-only PostgreSQL connection string, or set <code>POSTGRES_URL</code> in your environment.</span>
+        </div>
+
+        <form method="post" action="{{ url_for('sources') }}" class="src-form">
+          <input type="hidden" name="source_type" value="postgresql">
+          <div class="mb-3">
+            <label for="postgres-dsn" class="form-label" id="pg-dsn-label">DSN (optional if <code>POSTGRES_URL</code> is set)</label>
+            <input id="postgres-dsn" type="password" class="form-control" name="dsn"
+              autocomplete="off" placeholder="postgresql://user:password@host/database">
+          </div>
+          <div class="mb-3">
+            <label for="postgres-query" class="form-label">SELECT query</label>
+            <textarea id="postgres-query" class="form-control" name="query" rows="3"
+              placeholder="SELECT * FROM sales LIMIT 5000"></textarea>
+          </div>
+          <div class="row g-3 mb-4">
+            <div class="col-md-5">
+              <label for="postgres-table" class="form-label">Or table name</label>
+              <input id="postgres-table" class="form-control" name="table" placeholder="sales">
             </div>
-            <div class="mb-3">
-              <label for="postgres-query" class="form-label">SELECT query</label>
-              <textarea id="postgres-query" class="form-control" name="query" rows="3" placeholder="SELECT * FROM sales"></textarea>
+            <div class="col-md-4">
+              <label for="postgres-schema" class="form-label">Schema</label>
+              <input id="postgres-schema" class="form-control" name="schema" placeholder="public">
             </div>
-            <div class="row g-3 mb-3">
-              <div class="col-6">
-                <label for="postgres-table" class="form-label">Table (instead of query)</label>
-                <input id="postgres-table" class="form-control" name="table">
-              </div>
-              <div class="col-6">
-                <label for="postgres-schema" class="form-label">Schema</label>
-                <input id="postgres-schema" class="form-control" name="schema" placeholder="public">
-              </div>
-            </div>
-            <div class="mb-3">
-              <label for="postgres-limit" class="form-label">Maximum rows</label>
+            <div class="col-md-3">
+              <label for="postgres-limit" class="form-label">Max rows</label>
               <input id="postgres-limit" type="number" class="form-control" name="max_rows" value="10000" min="1" max="100000">
             </div>
-            <button type="submit" class="btn-neo w-100">Analyze PostgreSQL source</button>
-          </form>
-        </section>
+          </div>
+          <button type="submit" class="btn-neo w-100 py-2" id="pg-submit-btn">Analyze PostgreSQL source</button>
+        </form>
       </div>
 
-      <div class="col-lg-6">
-        <section class="neo-box h-100 p-4">
-          <div class="auth-header-tag mb-2">Amazon S3 / S3-compatible storage</div>
-          <h2 class="section-heading">Read an object</h2>
-          <p class="text-muted small">Use AWS credentials or the existing storage environment configuration. The object extension selects the file reader.</p>
-          <form method="post" action="{{ url_for('sources') }}">
-            <input type="hidden" name="source_type" value="s3">
-            <div class="mb-3">
+      <!-- Amazon S3 Pane -->
+      <div class="src-pane" data-source-pane="s3" style="--tile-color: #f97316;">
+        <div class="src-pane-head">
+          <span class="src-pane-logo" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+              <line x1="12" y1="22.08" x2="12" y2="12" />
+            </svg>
+          </span>
+          <div>
+            <h2 class="src-pane-title">Amazon S3 &amp; compatible storage</h2>
+            <p class="src-pane-desc">Uses AWS or existing storage env vars. The object extension picks the reader.</p>
+          </div>
+        </div>
+
+        <form method="post" action="{{ url_for('sources') }}" class="src-form">
+          <input type="hidden" name="source_type" value="s3">
+          <div class="row g-3 mb-3">
+            <div class="col-md-5">
               <label for="s3-bucket" class="form-label">Bucket</label>
-              <input id="s3-bucket" class="form-control" name="bucket">
+              <input id="s3-bucket" class="form-control" name="bucket" placeholder="my-analytics-bucket">
             </div>
-            <div class="mb-3">
+            <div class="col-md-7">
               <label for="s3-key" class="form-label">Object key</label>
               <input id="s3-key" class="form-control" name="key" placeholder="datasets/sales.csv">
             </div>
-            <div class="mb-3">
-              <label for="s3-uri" class="form-label">Or S3 URI</label>
+          </div>
+          <div class="row g-3 mb-4">
+            <div class="col-md-7">
+              <label for="s3-uri" class="form-label">Or full S3 URI</label>
               <input id="s3-uri" class="form-control" name="uri" placeholder="s3://bucket/datasets/sales.csv">
             </div>
-            <div class="mb-3">
-              <label for="s3-filename" class="form-label">Filename override (optional)</label>
+            <div class="col-md-5">
+              <label for="s3-filename" class="form-label">Filename override</label>
               <input id="s3-filename" class="form-control" name="object_filename" placeholder="sales.csv">
             </div>
-            <button type="submit" class="btn-neo w-100">Analyze S3 object</button>
-          </form>
-        </section>
+          </div>
+          <button type="submit" class="btn-neo w-100 py-2">Analyze S3 object</button>
+        </form>
       </div>
 
-      <div class="col-lg-6">
-        <section class="neo-box h-100 p-4">
-          <div class="auth-header-tag mb-2">Programmatic access</div>
-          <h2 class="section-heading">Use the JSON API</h2>
-          <p class="text-muted">The same connectors are available to scripts through <code>/api/v1/analyze</code>. Set <code>CLEARLYTICS_API_KEY</code> for bearer-token access.</p>
+      <!-- JSON API Pane -->
+      <div class="src-pane" data-source-pane="api" style="--tile-color: #8b5cf6;">
+        <div class="src-pane-head">
+          <span class="src-pane-logo" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 18 22 12 16 6" />
+              <polyline points="8 6 2 12 8 18" />
+            </svg>
+          </span>
+          <div>
+            <h2 class="src-pane-title">JSON API</h2>
+            <p class="src-pane-desc">Automate any connector from scripts using <code>/api/v1/analyze</code> with <code>CLEARLYTICS_API_KEY</code>.</p>
+          </div>
+        </div>
+
+        <div class="src-code-box">
+          <button type="button" class="src-copy-btn" id="copy-curl-btn">Copy</button>
+          <pre class="mb-0" id="curl-snippet">curl -X POST http://127.0.0.1:5000/api/v1/analyze \
+  -H "Authorization: Bearer $CLEARLYTICS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"source": {"type": "s3", "uri": "s3://bucket/sales.csv"}}'</pre>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('api_sources') }}" class="btn-neo">Inspect /api/v1/sources</a>
           <a href="{{ url_for('index') }}" class="btn-neo-outline">Back to file upload</a>
-        </section>
+        </div>
       </div>
     </div>
   </main>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay">
+    <div class="loader-box">
+      <div class="loader-spinner"></div>
+      <div class="loader-text">Connecting to source&hellip;</div>
+      <div class="small text-muted mt-2">Fetching dataset and building your dashboard</div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    <div class="app-footer-inner">
+      <span>clearlytics &mdash; Modern dataset analytics</span>
+      <div class="app-footer-links">
+        <a href="{{ url_for('index') }}">Upload</a>
+        <a href="{{ url_for('settings') }}">Settings</a>
+        <a href="/logout">Log out</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  <script>
+    (function () {
+      const tiles = document.querySelectorAll('.src-tile');
+      const panes = document.querySelectorAll('.src-pane');
+      const overlay = document.getElementById('loading-overlay');
+
+      tiles.forEach(tile => {
+        tile.addEventListener('click', () => {
+          const target = tile.getAttribute('data-source-tab');
+          tiles.forEach(t => {
+            const active = t === tile;
+            t.classList.toggle('is-active', active);
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          panes.forEach(p => {
+            p.classList.toggle('is-active', p.getAttribute('data-source-pane') === target);
+          });
+        });
+      });
+
+      document.querySelectorAll('.src-form').forEach(form => {
+        form.addEventListener('submit', () => {
+          if (overlay) overlay.style.display = 'flex';
+        });
+      });
+
+      const copyBtn = document.getElementById('copy-curl-btn');
+      const snippet = document.getElementById('curl-snippet');
+      if (copyBtn && snippet) {
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(snippet.textContent.trim());
+            copyBtn.textContent = 'Copied!';
+            setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1800);
+          } catch (e) {
+            copyBtn.textContent = 'Select & copy';
+          }
+        });
+      }
+
+      // Postgres provider preset switcher (Standard Postgres, Neon, Supabase, AWS RDS)
+      const PG_PRESETS = {
+        postgres: {
+          title: 'PostgreSQL',
+          color: '#3b82f6',
+          dsnPlaceholder: 'postgresql://user:password@host/database',
+          dsnLabel: 'DSN (optional if <code>POSTGRES_URL</code> is set)',
+          tip: 'Use a dedicated read-only PostgreSQL connection string, or set <code>POSTGRES_URL</code> in your environment.',
+          btn: 'Analyze PostgreSQL source'
+        },
+        neon: {
+          title: 'Neon Serverless Postgres',
+          color: '#00e599',
+          dsnPlaceholder: 'postgresql://user:pass@ep-cool-name.us-east-2.aws.neon.tech/neondb?sslmode=require',
+          dsnLabel: 'Neon Connection String',
+          tip: 'Copy from <strong>Neon Console &rarr; Connect</strong>. Keep <code>?sslmode=require</code> and use a read-only role.',
+          btn: 'Analyze Neon database'
+        },
+        supabase: {
+          title: 'Supabase Postgres',
+          color: '#3ecf8e',
+          dsnPlaceholder: 'postgresql://postgres.projectref:pass@aws-0-region.pooler.supabase.com:6543/postgres?sslmode=require',
+          dsnLabel: 'Supabase Connection String',
+          tip: 'Copy from <strong>Supabase Dashboard &rarr; Connect &rarr; Session/Transaction pooler</strong> (IPv4 friendly).',
+          btn: 'Analyze Supabase database'
+        },
+        rds: {
+          title: 'Amazon RDS (PostgreSQL)',
+          color: '#f59e0b',
+          dsnPlaceholder: 'postgresql://user:pass@mydb.cluster-xyz.us-east-1.rds.amazonaws.com:5432/postgres?sslmode=require',
+          dsnLabel: 'RDS Endpoint DSN',
+          tip: 'Ensure security group allows inbound port <code>5432</code> and keep <code>?sslmode=require</code> enabled.',
+          btn: 'Analyze AWS RDS database'
+        }
+      };
+
+      const pgBtns = document.querySelectorAll('.pg-provider-btn');
+      const pgPane = document.getElementById('pg-pane');
+      const pgTitle = document.getElementById('pg-pane-title');
+      const pgTip = document.getElementById('pg-provider-tip');
+      const pgTipText = document.getElementById('pg-provider-tip-text');
+      const pgDsn = document.getElementById('postgres-dsn');
+      const pgDsnLabel = document.getElementById('pg-dsn-label');
+      const pgSubmit = document.getElementById('pg-submit-btn');
+
+      pgBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-pg-provider');
+          const cfg = PG_PRESETS[key];
+          if (!cfg) return;
+          pgBtns.forEach(b => b.classList.toggle('is-active', b === btn));
+          if (pgPane) pgPane.style.setProperty('--tile-color', cfg.color);
+          if (pgTip) pgTip.style.setProperty('--pv-color', cfg.color);
+          if (pgTitle) pgTitle.textContent = cfg.title;
+          if (pgTipText) pgTipText.innerHTML = cfg.tip;
+          if (pgDsn) pgDsn.placeholder = cfg.dsnPlaceholder;
+          if (pgDsnLabel) pgDsnLabel.innerHTML = cfg.dsnLabel;
+          if (pgSubmit) pgSubmit.textContent = cfg.btn;
+        });
+      });
+    })();
+  </script>
 </body>
+
 </html>
