@@ -576,6 +576,31 @@ def index():
     return render_template("index.html", is_authenticated=("user" in session))
 
 
+def _dashboard_context(df, filename, timings=None):
+    """Build the shared dashboard context for files and remote sources."""
+    timings = timings if timings is not None else {}
+    with stage_timer("analysis (stats + overview + insights)", timings):
+        preview_table_html = preview_table(df)
+        summary_table = basic_statistics(df)
+        column_info_table = column_overview(df)
+        text_insights = generate_text_insights(df)
+
+    with stage_timer("visualization (plotly charts)", timings):
+        charts = create_charts(df)
+
+    report_timings(timings)
+    return {
+        "preview_table": preview_table_html,
+        "summary_table": summary_table,
+        "column_info_table": column_info_table,
+        "text_insights": text_insights,
+        "charts": charts,
+        "row_count": len(df),
+        "column_count": df.shape[1],
+        "filename": filename,
+    }
+
+
 @app.route("/dashboard")
 @login_required
 def dashboard():
@@ -587,7 +612,7 @@ def dashboard():
     local_path = _local_path_for(session.get("user"), filename)
 
     if not local_path.exists():
-        user_id    = session.get("user", "anonymous")
+        user_id = session.get("user", "anonymous")
         object_key = f"{user_id}/{filename}"
         file_bytes = storage_download(object_key)
         if file_bytes:
@@ -599,36 +624,66 @@ def dashboard():
             return redirect(url_for("index"))
 
     timings = {}
-
     try:
         with stage_timer("load_dataset", timings):
             df = load_dataset(file_path=str(local_path))
-
-        with stage_timer("analysis (stats + overview + insights)", timings):
-            preview_table_html = preview_table(df)
-            summary_table    = basic_statistics(df)
-            column_info_table = column_overview(df)
-            text_insights    = generate_text_insights(df)
-
-        with stage_timer("visualization (plotly charts)", timings):
-            charts = create_charts(df)
-
-        report_timings(timings)
-
-        return render_template(
-            "dashboard.html",
-            preview_table=preview_table_html,
-            summary_table=summary_table,
-            column_info_table=column_info_table,
-            text_insights=text_insights,
-            charts=charts,
-            row_count=len(df),
-            column_count=df.shape[1],
-            filename=filename,
-        )
+        context = _dashboard_context(df, filename, timings)
+        return render_template("dashboard.html", **context)
     except Exception as exc:
         flash(f"Error loading dashboard: {exc}", "danger")
         return redirect(url_for("index"))
+
+
+@app.route("/sources", methods=["GET", "POST"])
+@login_required
+def sources():
+    """Browser UI for the same remote connectors exposed by the JSON API."""
+    if request.method == "GET":
+        return render_template("sources.html")
+
+    source_type = request.form.get("source_type", "").strip().lower()
+    try:
+        if source_type == "google_sheets":
+            spreadsheet_id = request.form.get("spreadsheet_id", "").strip()
+            sheet_name = request.form.get("sheet_name", "").strip() or None
+            access_token = request.form.get("access_token", "").strip() or None
+            config = {
+                "type": "google_sheets",
+                "spreadsheet_id": spreadsheet_id,
+                "sheet_name": sheet_name,
+                "access_token": access_token,
+            }
+            filename = f"{spreadsheet_id} — Google Sheets" if spreadsheet_id else "Google Sheets"
+        elif source_type == "postgresql":
+            config = {
+                "type": "postgresql",
+                "dsn": request.form.get("dsn", "").strip() or None,
+                "query": request.form.get("query", "").strip() or None,
+                "table": request.form.get("table", "").strip() or None,
+                "schema": request.form.get("schema", "").strip() or None,
+                "max_rows": request.form.get("max_rows", "10000"),
+            }
+            filename = config["table"] or "PostgreSQL query"
+        elif source_type == "s3":
+            config = {
+                "type": "s3",
+                "bucket": request.form.get("bucket", "").strip(),
+                "key": request.form.get("key", "").strip(),
+                "uri": request.form.get("uri", "").strip() or None,
+                "filename": request.form.get("object_filename", "").strip() or None,
+            }
+            filename = config["key"] or config["uri"] or "S3 object"
+        else:
+            raise ValueError("Choose Google Sheets, PostgreSQL, or S3.")
+
+        timings = {}
+        with stage_timer("load_source", timings):
+            df = load_source(config)
+        context = _dashboard_context(df, filename, timings)
+        return render_template("dashboard.html", **context)
+    except Exception as exc:
+        flash(f"Error loading source: {exc}", "danger")
+        return redirect(url_for("sources"))
 
 
 @app.route("/new-file")

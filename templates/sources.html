@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Remote sources — clearlytics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script>
+    (function () {
+      if (localStorage.getItem('theme') === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+    })();
+  </script>
+  <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
+</head>
+<body>
+  <nav class="app-nav">
+    <div class="app-nav-inner">
+      <a class="app-brand" href="{{ url_for('index') }}">
+        <span class="app-brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="8" cy="8" r="4.1" />
+            <circle cx="16" cy="8" r="4.1" />
+            <circle cx="8" cy="16" r="4.1" />
+            <circle cx="16" cy="16" r="4.1" />
+          </svg>
+        </span>
+        <span>clearlytics</span>
+      </a>
+      <div class="app-nav-actions">
+        <a href="{{ url_for('index') }}" class="btn-ghost-pill">Upload</a>
+        <a href="{{ url_for('sources') }}" class="btn-ghost-pill">Sources</a>
+        <a href="{{ url_for('settings') }}" class="btn-neo-outline">Settings</a>
+        <button type="button" class="theme-toggle" role="switch" aria-checked="false" aria-label="Toggle dark mode"></button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="dash-container py-4">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ 'danger' if category == 'danger' else 'warning' if category == 'warning' else 'success' }}" role="alert">
+          {{ message }}
+        </div>
+      {% endfor %}
+    {% endwith %}
+
+    <div class="dash-header mb-4">
+      <div>
+        <div class="auth-header-tag">Remote connectors</div>
+        <h1 class="hero-heading">Analyze a remote source</h1>
+        <p class="text-muted mb-0">Load Google Sheets, PostgreSQL, or S3 data into the same interactive dashboard used for file uploads.</p>
+      </div>
+      <a href="{{ url_for('api_sources') }}" class="btn-neo-outline">API source status</a>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <section class="neo-box h-100 p-4">
+          <div class="auth-header-tag mb-2">Google Sheets</div>
+          <h2 class="section-heading">Read a spreadsheet</h2>
+          <p class="text-muted small">Use a spreadsheet ID or URL. If no sheet is named, the first sheet is read.</p>
+          <form method="post" action="{{ url_for('sources') }}">
+            <input type="hidden" name="source_type" value="google_sheets">
+            <div class="mb-3">
+              <label for="google-spreadsheet" class="form-label">Spreadsheet ID or URL</label>
+              <input id="google-spreadsheet" class="form-control" name="spreadsheet_id" required>
+            </div>
+            <div class="mb-3">
+              <label for="google-sheet" class="form-label">Sheet name (optional)</label>
+              <input id="google-sheet" class="form-control" name="sheet_name" placeholder="Sheet1">
+            </div>
+            <div class="mb-3">
+              <label for="google-token" class="form-label">OAuth access token (optional)</label>
+              <input id="google-token" type="password" class="form-control" name="access_token" autocomplete="off">
+              <div class="form-text">Leave blank to use GOOGLE_SHEETS_ACCESS_TOKEN, an API key, or service-account configuration.</div>
+            </div>
+            <button type="submit" class="btn-neo w-100">Analyze Google Sheet</button>
+          </form>
+        </section>
+      </div>
+
+      <div class="col-lg-6">
+        <section class="neo-box h-100 p-4">
+          <div class="auth-header-tag mb-2">PostgreSQL</div>
+          <h2 class="section-heading">Run a read-only query</h2>
+          <p class="text-muted small">Provide one SELECT/WITH query or a table. Use a dedicated read-only DSN; the authentication database is not reused.</p>
+          <form method="post" action="{{ url_for('sources') }}">
+            <input type="hidden" name="source_type" value="postgresql">
+            <div class="mb-3">
+              <label for="postgres-dsn" class="form-label">DSN (optional with POSTGRES_URL)</label>
+              <input id="postgres-dsn" type="password" class="form-control" name="dsn" autocomplete="off" placeholder="postgresql://user:password@host/database">
+            </div>
+            <div class="mb-3">
+              <label for="postgres-query" class="form-label">SELECT query</label>
+              <textarea id="postgres-query" class="form-control" name="query" rows="3" placeholder="SELECT * FROM sales"></textarea>
+            </div>
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                <label for="postgres-table" class="form-label">Table (instead of query)</label>
+                <input id="postgres-table" class="form-control" name="table">
+              </div>
+              <div class="col-6">
+                <label for="postgres-schema" class="form-label">Schema</label>
+                <input id="postgres-schema" class="form-control" name="schema" placeholder="public">
+              </div>
+            </div>
+            <div class="mb-3">
+              <label for="postgres-limit" class="form-label">Maximum rows</label>
+              <input id="postgres-limit" type="number" class="form-control" name="max_rows" value="10000" min="1" max="100000">
+            </div>
+            <button type="submit" class="btn-neo w-100">Analyze PostgreSQL source</button>
+          </form>
+        </section>
+      </div>
+
+      <div class="col-lg-6">
+        <section class="neo-box h-100 p-4">
+          <div class="auth-header-tag mb-2">Amazon S3 / S3-compatible storage</div>
+          <h2 class="section-heading">Read an object</h2>
+          <p class="text-muted small">Use AWS credentials or the existing storage environment configuration. The object extension selects the file reader.</p>
+          <form method="post" action="{{ url_for('sources') }}">
+            <input type="hidden" name="source_type" value="s3">
+            <div class="mb-3">
+              <label for="s3-bucket" class="form-label">Bucket</label>
+              <input id="s3-bucket" class="form-control" name="bucket">
+            </div>
+            <div class="mb-3">
+              <label for="s3-key" class="form-label">Object key</label>
+              <input id="s3-key" class="form-control" name="key" placeholder="datasets/sales.csv">
+            </div>
+            <div class="mb-3">
+              <label for="s3-uri" class="form-label">Or S3 URI</label>
+              <input id="s3-uri" class="form-control" name="uri" placeholder="s3://bucket/datasets/sales.csv">
+            </div>
+            <div class="mb-3">
+              <label for="s3-filename" class="form-label">Filename override (optional)</label>
+              <input id="s3-filename" class="form-control" name="object_filename" placeholder="sales.csv">
+            </div>
+            <button type="submit" class="btn-neo w-100">Analyze S3 object</button>
+          </form>
+        </section>
+      </div>
+
+      <div class="col-lg-6">
+        <section class="neo-box h-100 p-4">
+          <div class="auth-header-tag mb-2">Programmatic access</div>
+          <h2 class="section-heading">Use the JSON API</h2>
+          <p class="text-muted">The same connectors are available to scripts through <code>/api/v1/analyze</code>. Set <code>CLEARLYTICS_API_KEY</code> for bearer-token access.</p>
+          <a href="{{ url_for('index') }}" class="btn-neo-outline">Back to file upload</a>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

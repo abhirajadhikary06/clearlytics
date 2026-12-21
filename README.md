@@ -124,6 +124,8 @@ gunicorn app:app --bind 0.0.0.0:$PORT
 
 ## Remote Sources and JSON API
 
+Log in and open `/sources` to use the Google Sheets, PostgreSQL, and S3 forms in the browser. Successful submissions open the standard dashboard with the remote dataset's analysis.
+
 The API accepts the same file formats as the web uploader and returns JSON-safe previews, column statistics, narrative insights, and Plotly chart specifications.
 
 ### Authentication

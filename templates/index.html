@@ -68,6 +68,7 @@
   {% if is_authenticated %}
       <div class="lp-nav-links">
         <a href="/" class="lp-nav-link">Upload</a>
+        <a href="/sources" class="lp-nav-link">Sources</a>
         {% if session.get('last_filename') %}
         <a href="/dashboard" class="lp-nav-link">Dashboard</a>
         {% endif %}
@@ -219,16 +220,50 @@
               </div>
             </div>
 
-            <div class="dz-format-chips">
-              <span class="dz-format-chip">CSV</span>
-              <span class="dz-format-chip">TSV</span>
-              <span class="dz-format-chip">JSON</span>
-              <span class="dz-format-chip">NDJSON</span>
-              <span class="dz-format-chip">Excel</span>
-              <span class="dz-format-chip">Parquet</span>
-              <span class="dz-format-chip">Avro</span>
-              <span class="dz-format-chip">Arrow</span>
-              <span class="dz-format-chip">Feather</span>
+            <div class="dz-sources-wrap">
+              <div class="dz-sources-label">Supported data sources</div>
+              <div class="dz-format-chips">
+                <button type="button" class="dz-format-chip" style="--src-color: #10b981;" onclick="document.getElementById('data_file').click()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/></svg>
+                  CSV
+                </button>
+                <button type="button" class="dz-format-chip" style="--src-color: #0ea5e9;" onclick="document.getElementById('data_file').click()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="14" y2="12"/><line x1="4" y1="18" x2="18" y2="18"/></svg>
+                  TSV
+                </button>
+                <button type="button" class="dz-format-chip" style="--src-color: #f59e0b;" onclick="document.getElementById('data_file').click()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/></svg>
+                  JSON
+                </button>
+                <button type="button" class="dz-format-chip" style="--src-color: #f97316;" onclick="document.getElementById('data_file').click()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                  NDJSON
+                </button>
+                <button type="button" class="dz-format-chip" style="--src-color: #16a34a;" onclick="document.getElementById('data_file').click()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+                  Excel
+                </button>
+                <button type="button" class="dz-format-chip" style="--src-color: #6366f1;" onclick="document.getElementById('data_file').click()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="18" rx="1.5"/><rect x="14" y="3" width="7" height="18" rx="1.5"/></svg>
+                  ODS
+                </button>
+                <button type="button" class="dz-format-chip" style="--src-color: #3b82f6;" onclick="document.getElementById('data_file').click()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+                  Parquet
+                </button>
+                <button type="button" class="dz-format-chip" style="--src-color: #14b8a6;" onclick="document.getElementById('data_file').click()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                  Avro
+                </button>
+                <button type="button" class="dz-format-chip" style="--src-color: #ec4899;" onclick="document.getElementById('data_file').click()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                  Arrow
+                </button>
+                <button type="button" class="dz-format-chip" style="--src-color: #8b5cf6;" onclick="document.getElementById('data_file').click()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/></svg>
+                  Feather
+                </button>
+              </div>
             </div>
           </div>
 
@@ -582,20 +617,54 @@
     </div>
   </section>
 
-  <!-- Supported Formats Strip -->
+  <!-- Animated Supported Sources Marquee -->
   <section id="formats" class="lp-trust-strip">
-    <div class="lp-trust-label">Built to analyze your data across every popular format</div>
-    <div class="lp-format-logos">
-      <span class="lp-format-logo">CSV</span>
-      <span class="lp-format-logo">TSV</span>
-      <span class="lp-format-logo">JSON</span>
-      <span class="lp-format-logo">NDJSON</span>
-      <span class="lp-format-logo">Excel</span>
-      <span class="lp-format-logo">ODS</span>
-      <span class="lp-format-logo">Parquet</span>
-      <span class="lp-format-logo">Avro</span>
-      <span class="lp-format-logo">Arrow</span>
-      <span class="lp-format-logo">Feather</span>
+    <div class="lp-trust-label">Connect any dataset &mdash; 14+ file formats supported out of the box</div>
+    <div class="lp-marquee-viewport" aria-label="Supported file formats">
+      <div class="lp-marquee-track">
+        {% for _ in [1, 2] %}
+        <div class="lp-src-pill" style="--src-color: #10b981;">
+          <span class="lp-src-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/></svg></span>
+          <span class="lp-src-meta"><span class="lp-src-name">CSV</span><span class="lp-src-ext">.csv</span></span>
+        </div>
+        <div class="lp-src-pill" style="--src-color: #16a34a;">
+          <span class="lp-src-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></span>
+          <span class="lp-src-meta"><span class="lp-src-name">Excel</span><span class="lp-src-ext">.xlsx / .xls</span></span>
+        </div>
+        <div class="lp-src-pill" style="--src-color: #f59e0b;">
+          <span class="lp-src-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/></svg></span>
+          <span class="lp-src-meta"><span class="lp-src-name">JSON</span><span class="lp-src-ext">.json</span></span>
+        </div>
+        <div class="lp-src-pill" style="--src-color: #3b82f6;">
+          <span class="lp-src-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></span>
+          <span class="lp-src-meta"><span class="lp-src-name">Parquet</span><span class="lp-src-ext">.parquet</span></span>
+        </div>
+        <div class="lp-src-pill" style="--src-color: #ec4899;">
+          <span class="lp-src-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+          <span class="lp-src-meta"><span class="lp-src-name">Arrow</span><span class="lp-src-ext">.arrow / .ipc</span></span>
+        </div>
+        <div class="lp-src-pill" style="--src-color: #14b8a6;">
+          <span class="lp-src-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span>
+          <span class="lp-src-meta"><span class="lp-src-name">Avro</span><span class="lp-src-ext">.avro</span></span>
+        </div>
+        <div class="lp-src-pill" style="--src-color: #f97316;">
+          <span class="lp-src-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span>
+          <span class="lp-src-meta"><span class="lp-src-name">NDJSON</span><span class="lp-src-ext">.ndjson</span></span>
+        </div>
+        <div class="lp-src-pill" style="--src-color: #8b5cf6;">
+          <span class="lp-src-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/></svg></span>
+          <span class="lp-src-meta"><span class="lp-src-name">Feather</span><span class="lp-src-ext">.feather</span></span>
+        </div>
+        <div class="lp-src-pill" style="--src-color: #0ea5e9;">
+          <span class="lp-src-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="14" y2="12"/><line x1="4" y1="18" x2="18" y2="18"/></svg></span>
+          <span class="lp-src-meta"><span class="lp-src-name">TSV</span><span class="lp-src-ext">.tsv</span></span>
+        </div>
+        <div class="lp-src-pill" style="--src-color: #6366f1;">
+          <span class="lp-src-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="18" rx="1.5"/><rect x="14" y="3" width="7" height="18" rx="1.5"/></svg></span>
+          <span class="lp-src-meta"><span class="lp-src-name">ODS</span><span class="lp-src-ext">.ods</span></span>
+        </div>
+        {% endfor %}
+      </div>
     </div>
   </section>
 
