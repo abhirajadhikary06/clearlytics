@@ -106,7 +106,7 @@ CI runs the same suite on every push and pull request via `.github/workflows/ci.
 
 ---
 
-## 🏃 Running the Application
+## Running the Application
 
 ```bash
 python app.py
