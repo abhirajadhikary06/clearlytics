@@ -1,5 +1,9 @@
 """Smoke test: every supported data format loads through load_dataset (path and bytes)."""
 import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 import polars as pl

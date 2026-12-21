@@ -1,13 +1,18 @@
 """Benchmark: polars-native processing times for the Data Studio pipeline.
 
 Usage:
-    python benchmark.py              # default sizes
-    python benchmark.py 10000 500000   # custom row counts
+    python scripts/benchmark.py              # default sizes
+    python scripts/benchmark.py 10000 500000   # custom row counts
 
-Generates synthetic CSV / JSON files in benchmark_data/ and times each
-polars-native pipeline stage: load, analysis, and chart generation.
+Generates synthetic CSV / JSON files in benchmark_data/ (project root) and
+times each polars-native pipeline stage: load, analysis, and chart generation.
 """
 from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import shutil
 import sys
@@ -20,7 +25,7 @@ import polars as pl
 from utils.analysis import basic_statistics, column_overview, generate_text_insights, preview_table
 from utils.visualization import create_charts
 
-DATA_DIR = Path(__file__).resolve().parent / "benchmark_data"
+DATA_DIR = Path(__file__).resolve().parents[1] / "benchmark_data"
 
 CATEGORIES = [f"cat_{i}" for i in range(8)]
 

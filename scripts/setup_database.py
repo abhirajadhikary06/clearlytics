@@ -1,5 +1,11 @@
-import psycopg2
+"""Apply sql/neon_setup.sql to the Neon database (creates the users table)."""
 import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import psycopg2
 from dotenv import load_dotenv
 
 load_dotenv(override=True)
@@ -8,7 +14,7 @@ url = os.getenv("DATABASE_URL")
 if not url:
     raise SystemExit("DATABASE_URL not set")
 
-with open("neon_setup.sql") as f:
+with open(Path(__file__).resolve().parents[1] / "sql" / "neon_setup.sql") as f:
     sql = f.read()
 
 conn = psycopg2.connect(url)

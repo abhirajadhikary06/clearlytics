@@ -1,5 +1,8 @@
 """Verify logging config, request middleware, and extended /health checks."""
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import app as app_module
 
