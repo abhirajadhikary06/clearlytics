@@ -40,7 +40,32 @@
         <span>clearlytics</span>
       </a>
 
-      {% if is_authenticated %}
+      <!-- Auto-dismissing Toast Stack -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="toast-stack" aria-live="polite" aria-atomic="true">
+    {% for category, message in messages %}
+    {% set t_type = 'danger' if category == 'danger' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' %}
+    <div class="flash-toast flash-toast-{{ t_type }}" role="status">
+      <span class="flash-toast-icon" aria-hidden="true">
+        {% if t_type == 'success' %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        {% elif t_type == 'danger' %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        {% else %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        {% endif %}
+      </span>
+      <span class="flash-toast-msg">{{ message }}</span>
+      <button type="button" class="flash-toast-close" aria-label="Dismiss">&times;</button>
+      <span class="flash-toast-progress" aria-hidden="true"></span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+
+  {% if is_authenticated %}
       <div class="lp-nav-links">
         <a href="/" class="lp-nav-link">Upload</a>
         {% if session.get('last_filename') %}
@@ -74,7 +99,38 @@
     </div>
   </nav>
 
+  <!-- Auto-dismissing Toast Stack -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="toast-stack" aria-live="polite" aria-atomic="true">
+    {% for category, message in messages %}
+    {% set t_type = 'danger' if category == 'danger' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' %}
+    <div class="flash-toast flash-toast-{{ t_type }}" role="status">
+      <span class="flash-toast-icon" aria-hidden="true">
+        {% if t_type == 'success' %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        {% elif t_type == 'danger' %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        {% else %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        {% endif %}
+      </span>
+      <span class="flash-toast-msg">{{ message }}</span>
+      <button type="button" class="flash-toast-close" aria-label="Dismiss">&times;</button>
+      <span class="flash-toast-progress" aria-hidden="true"></span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+
   {% if is_authenticated %}
+  <!-- Soft ambient blur lighting for internal upload workspace -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb ambient-orb-1"></div>
+    <div class="ambient-orb ambient-orb-2"></div>
+    <div class="ambient-orb ambient-orb-3"></div>
+  </div>
   <!-- =====================================================================
        AUTHENTICATED UPLOAD WORKSPACE (only accessible after login)
        ===================================================================== -->
@@ -96,40 +152,93 @@
         <h1 class="lp-upload-title">Run instant analytics</h1>
         <p class="lp-upload-desc">Drop a file below to generate summary statistics, column insights, and interactive visualizations.</p>
 
-        {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-        {% for category, message in messages %}
-        <div class="alert alert-{{ 'danger' if category == 'danger' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' }} py-2 rounded-3 mb-3">
-          {{ message }}
-        </div>
-        {% endfor %}
-        {% endif %}
-        {% endwith %}
-
         <form id="upload-form" method="post" enctype="multipart/form-data">
           <div class="mb-4">
-            <div id="drop-zone" class="drop-zone">
-              <span class="drop-zone-icon" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                  <polyline points="17 8 12 3 7 8"></polyline>
-                  <line x1="12" y1="3" x2="12" y2="15"></line>
+            <div id="drop-zone" class="dz-v2">
+              <div class="dz-folder-wrap" aria-hidden="true">
+                <span class="dz-folder-glow"></span>
+                <svg class="dz-folder-svg" viewBox="0 0 88 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <linearGradient id="folderBack" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#3b82f6"/>
+                      <stop offset="100%" stop-color="#1d4ed8"/>
+                    </linearGradient>
+                    <linearGradient id="folderFront" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#93c5fd"/>
+                      <stop offset="48%" stop-color="#60a5fa"/>
+                      <stop offset="100%" stop-color="#3b82f6"/>
+                    </linearGradient>
+                    <linearGradient id="folderSheet" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#ffffff"/>
+                      <stop offset="100%" stop-color="#dbeafe"/>
+                    </linearGradient>
+                  </defs>
+                  <!-- Back folder body & tab -->
+                  <path d="M6 16C6 10.4772 10.4772 6 16 6H31.5C34.3 6 36.9 7.2 38.8 9.3L42.2 13H72C77.5228 13 82 17.4772 82 23V56C82 61.5228 77.5228 66 72 66H16C10.4772 66 6 61.5228 6 56V16Z" fill="url(#folderBack)"/>
+                  <!-- Peeking document sheet -->
+                  <g class="dz-folder-sheet">
+                    <rect x="16" y="16" width="56" height="38" rx="6" fill="url(#folderSheet)"/>
+                    <rect x="24" y="24" width="22" height="3.2" rx="1.6" fill="#93c5fd"/>
+                    <rect x="24" y="31" width="36" height="2.8" rx="1.4" fill="#bfdbfe"/>
+                  </g>
+                  <!-- Soft front translucent flap -->
+                  <g class="dz-folder-front">
+                    <path d="M4 32C4 26.4772 8.47715 22 14 22H74C79.5228 22 84 26.4772 84 32L81.4 57C80.85 62.15 76.5 66 71.3 66H16.7C11.5 66 7.15 62.15 6.6 57L4 32Z" fill="url(#folderFront)"/>
+                    <path d="M14 22.8H74C78.9 22.8 82.9 26.6 83.2 31.4" stroke="rgba(255,255,255,0.55)" stroke-width="1.2" stroke-linecap="round"/>
+                  </g>
                 </svg>
-              </span>
-              <span class="drop-zone-text">Drag &amp; drop your dataset here</span>
-              <p class="lp-drop-or">or</p>
-              <button type="button" class="lp-btn lp-btn-secondary"
-                onclick="document.getElementById('data_file').click()">Choose file</button>
+              </div>
+
+              <div class="dz-title" id="dz-title">Drop your dataset here</div>
+              <p class="dz-subtitle" id="dz-subtitle">Drag a file into this area, or browse from your device</p>
+
+              <button type="button" class="lp-btn lp-btn-secondary dz-browse-btn"
+                onclick="document.getElementById('data_file').click()">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+                Browse files
+              </button>
+
               <input type="file" id="data_file" name="data_file" class="form-control-hidden"
                 accept=".csv,.tsv,.json,.ndjson,.jsonl,.xlsx,.xls,.xlsb,.ods,.parquet,.avro,.arrow,.feather,.ipc"
                 required>
-              <div id="file-info" class="file-info-display"></div>
+
+              <div id="dz-file-card" class="dz-file-card">
+                <div id="dz-file-badge" class="dz-file-badge">CSV</div>
+                <div class="dz-file-meta">
+                  <div id="dz-file-name" class="dz-file-name"></div>
+                  <div id="dz-file-size" class="dz-file-size">Ready to analyze</div>
+                </div>
+                <button type="button" id="dz-file-remove" class="dz-file-remove" aria-label="Remove file" title="Remove file">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>
+              </div>
             </div>
-            <div class="lp-supported-note">
-              Supported: CSV &middot; TSV &middot; JSON &middot; NDJSON &middot; Excel (XLSX/XLS/XLSB/ODS) &middot; Parquet &middot; Avro &middot; Arrow/Feather
+
+            <div class="dz-format-chips">
+              <span class="dz-format-chip">CSV</span>
+              <span class="dz-format-chip">TSV</span>
+              <span class="dz-format-chip">JSON</span>
+              <span class="dz-format-chip">NDJSON</span>
+              <span class="dz-format-chip">Excel</span>
+              <span class="dz-format-chip">Parquet</span>
+              <span class="dz-format-chip">Avro</span>
+              <span class="dz-format-chip">Arrow</span>
+              <span class="dz-format-chip">Feather</span>
             </div>
           </div>
-          <button type="submit" class="lp-btn lp-btn-primary lp-btn-lg w-100">Process data</button>
+
+          <button type="submit" class="lp-btn lp-btn-primary lp-btn-lg lp-submit-btn w-100">
+            Process data
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
         </form>
       </div>
     </div>
@@ -514,9 +623,22 @@
 
     const dropZone = document.getElementById('drop-zone');
     const fileInput = document.getElementById('data_file');
-    const fileInfo = document.getElementById('file-info');
+    const fileCard = document.getElementById('dz-file-card');
+    const fileNameEl = document.getElementById('dz-file-name');
+    const fileSizeEl = document.getElementById('dz-file-size');
+    const fileBadgeEl = document.getElementById('dz-file-badge');
+    const fileRemoveBtn = document.getElementById('dz-file-remove');
+    const dzTitle = document.getElementById('dz-title');
+    const dzSubtitle = document.getElementById('dz-subtitle');
     const uploadForm = document.getElementById('upload-form');
     const loadingOverlay = document.getElementById('loading-overlay');
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+      return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+    }
 
     if (dropZone && fileInput && uploadForm && loadingOverlay) {
       ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
@@ -532,6 +654,7 @@
         e.preventDefault();
         dragCounter++;
         dropZone.classList.add('active');
+        if (dzTitle) dzTitle.textContent = 'Release to attach dataset';
       }, false);
 
       dropZone.addEventListener('dragleave', (e) => {
@@ -540,6 +663,7 @@
         if (dragCounter <= 0) {
           dragCounter = 0;
           dropZone.classList.remove('active');
+          if (dzTitle && !fileInput.files.length) dzTitle.textContent = 'Drop your dataset here';
         }
       }, false);
 
@@ -556,34 +680,46 @@
         const files = e.dataTransfer.files;
         if (files.length) {
           fileInput.files = files;
-          updateFileInfo(files[0]);
+          showSelectedFile(files[0]);
         }
       }, false);
 
       fileInput.addEventListener('change', function () {
         if (this.files.length) {
-          updateFileInfo(this.files[0]);
+          showSelectedFile(this.files[0]);
         }
       });
 
-      function updateFileInfo(file) {
-        const textEl = document.querySelector('.drop-zone-text');
-        if (textEl) textEl.textContent = "File selected:";
-        fileInfo.textContent = file.name;
-        fileInfo.style.display = 'block';
+      function showSelectedFile(file) {
+        const ext = (file.name.split('.').pop() || 'DATA').slice(0, 4).toUpperCase();
+        if (fileBadgeEl) fileBadgeEl.textContent = ext;
+        if (fileNameEl) fileNameEl.textContent = file.name;
+        if (fileSizeEl) fileSizeEl.textContent = `${formatBytes(file.size)} · Ready to analyze`;
+        if (fileCard) fileCard.classList.add('is-visible');
+        if (dzTitle) dzTitle.textContent = 'Dataset attached';
+        if (dzSubtitle) dzSubtitle.textContent = 'Drop another file to replace, or click Process data';
+      }
+
+      if (fileRemoveBtn) {
+        fileRemoveBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          fileInput.value = '';
+          if (fileCard) fileCard.classList.remove('is-visible');
+          if (dzTitle) dzTitle.textContent = 'Drop your dataset here';
+          if (dzSubtitle) dzSubtitle.textContent = 'Drag a file into this area, or browse from your device';
+        });
       }
 
       uploadForm.addEventListener('submit', function (e) {
         if (!fileInput.files.length) {
           e.preventDefault();
-          alert("Please select a file first.");
           return;
         }
         loadingOverlay.style.display = 'flex';
       });
 
       dropZone.addEventListener('click', (e) => {
-        if (e.target.tagName === 'BUTTON' || e.target === fileInput) return;
+        if (e.target.closest('button') || e.target === fileInput || e.target.closest('#dz-file-card')) return;
         fileInput.click();
       });
     }

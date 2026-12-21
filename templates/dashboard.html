@@ -20,7 +20,8 @@
       }
     })();
   </script>
-  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js" charset="utf-8"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js" charset="utf-8" defer></script>
 </head>
 
 <body>
@@ -50,6 +51,30 @@
       </div>
     </div>
   </nav>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="toast-stack" aria-live="polite" aria-atomic="true">
+    {% for category, message in messages %}
+    {% set t_type = 'danger' if category == 'danger' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' %}
+    <div class="flash-toast flash-toast-{{ t_type }}" role="status">
+      <span class="flash-toast-icon" aria-hidden="true">
+        {% if t_type == 'success' %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        {% elif t_type == 'danger' %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        {% else %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        {% endif %}
+      </span>
+      <span class="flash-toast-msg">{{ message }}</span>
+      <button type="button" class="flash-toast-close" aria-label="Dismiss">&times;</button>
+      <span class="flash-toast-progress" aria-hidden="true"></span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
 
   <main class="dash-container">
     <!-- Report Header -->
@@ -132,6 +157,77 @@
       {% endif %}
     </div>
 
+    <!-- Modern Organized Charts Section (Powered by Apache ECharts 5) -->
+    <div class="dash-section">
+      <div class="dash-section-head flex-wrap">
+        <div>
+          <h2 class="section-heading">Visual analytics</h2>
+          <span class="small text-muted">Interactive Apache ECharts &middot; hover, export, or expand any plot</span>
+        </div>
+        <div id="chart-filter-bar" class="chart-filter-bar" role="tablist" aria-label="Filter charts"></div>
+      </div>
+
+      <div class="row g-4" id="charts-grid">
+        {% for chart in charts %}
+        {% set is_wide = chart.key.startswith('corr_') or chart.key.startswith('line_') %}
+        {% if chart.key.startswith('hist_') or chart.key.startswith('box_') %}
+          {% set cat = 'distributions' %}
+          {% set badge = 'Distribution' if chart.key.startswith('hist_') else 'Box Plot' %}
+        {% elif chart.key.startswith('line_') %}
+          {% set cat = 'trends' %}
+          {% set badge = 'Trend' %}
+        {% elif chart.key.startswith('corr_') or chart.key.startswith('scatter') %}
+          {% set cat = 'relationships' %}
+          {% set badge = 'Correlation' if chart.key.startswith('corr_') else ('3D Scatter' if chart.key.startswith('scatter3d') else 'Scatter') %}
+        {% elif chart.key.startswith('bar_') or chart.key.startswith('donut_') %}
+          {% set cat = 'categories' %}
+          {% set badge = 'Bar Chart' if chart.key.startswith('bar_') else 'Composition' %}
+        {% else %}
+          {% set cat = 'other' %}
+          {% set badge = 'Chart' %}
+        {% endif %}
+
+        <div class="{{ 'col-12' if is_wide else 'col-lg-6' }} chart-grid-item" data-category="{{ cat }}">
+          <div class="modern-chart-card">
+            <div class="modern-chart-head">
+              <div>
+                <div class="modern-chart-meta">
+                  <span class="chart-type-badge">{{ badge }}</span>
+                </div>
+                <h3 class="modern-chart-title">{{ chart.title }}</h3>
+              </div>
+              <div class="modern-chart-actions">
+                <button type="button" class="chart-icon-btn" data-action="download" data-key="{{ chart.key }}" title="Download PNG" aria-label="Download PNG">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                </button>
+                <button type="button" class="chart-icon-btn" data-action="expand" data-key="{{ chart.key }}" title="Expand chart" aria-label="Expand chart">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="15 3 21 3 21 9"></polyline>
+                    <polyline points="9 21 3 21 3 15"></polyline>
+                    <line x1="21" y1="3" x2="14" y2="10"></line>
+                    <line x1="3" y1="21" x2="10" y2="14"></line>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div id="chart-{{ chart.key }}" class="echarts-box {{ 'echarts-box-tall' if is_wide else '' }}"
+              data-key="{{ chart.key }}" data-title="{{ chart.title }}" data-chart="{{ chart.json }}"></div>
+          </div>
+        </div>
+        {% else %}
+        <div class="col-12">
+          <div class="neo-box text-center py-5">
+            <p class="text-muted mb-0">No charts could be generated for this dataset.</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
     <!-- Preview + Structure -->
     <div class="row g-4 dash-section">
       <div class="col-lg-8">
@@ -164,33 +260,18 @@
         {{ summary_table|safe }}
       </div>
     </div>
-
-    <!-- Interactive Charts -->
-    <div class="dash-section">
-      <div class="dash-section-head">
-        <h2 class="section-heading">Charts</h2>
-        <span class="small text-muted">Interactive Plotly visualizations</span>
-      </div>
-      <div class="row g-4">
-        {% for chart in charts %}
-        <div class="col-md-6">
-          <div class="chart-box">
-            <div class="auth-header-tag">{{ chart.title }}</div>
-            <div id="plot-{{ chart.key }}" class="plotly-chart"
-              style="height: 390px; width: 100%;" data-chart='{{ chart.json | safe }}'>
-            </div>
-          </div>
-        </div>
-        {% else %}
-        <div class="col-12">
-          <div class="neo-box text-center py-5">
-            <p class="text-muted mb-0">No charts could be generated for this dataset.</p>
-          </div>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
   </main>
+
+  <!-- Fullscreen Chart Expand Modal -->
+  <div id="chart-modal" class="chart-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="chart-modal-title">
+    <div class="chart-modal-card">
+      <div class="modern-chart-head">
+        <h3 id="chart-modal-title" class="modern-chart-title" style="font-size: 1.1rem;"></h3>
+        <button type="button" id="chart-modal-close" class="chart-icon-btn" aria-label="Close expanded chart">&times;</button>
+      </div>
+      <div id="chart-modal-canvas" class="chart-modal-canvas"></div>
+    </div>
+  </div>
 
   <footer class="app-footer">
     <div class="app-footer-inner">
@@ -216,40 +297,525 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', function () {
-      const charts = document.querySelectorAll('.plotly-chart');
+    (function () {
+      const MODERN_PALETTE = ['#3b82f6', '#6366f1', '#10b981', '#0ea5e9', '#8b5cf6', '#f59e0b', '#ec4899', '#14b8a6'];
+      const instances = new Map();
+      const rawConfigs = new Map();
+      let modalChart = null;
+      let activeModalKey = null;
 
-      const canvas = document.createElement('canvas');
-      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-      const webglAvailable = !!gl;
+      function isDarkMode() {
+        return document.documentElement.getAttribute('data-theme') === 'dark';
+      }
 
-      charts.forEach(container => {
-        try {
-          const plotData = JSON.parse(container.getAttribute('data-chart'));
+      function themeTokens() {
+        const dark = isDarkMode();
+        return {
+          dark,
+          text: dark ? '#cbd5e1' : '#475569',
+          muted: dark ? '#8b94a5' : '#64748b',
+          grid: dark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.06)',
+          axis: dark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.14)',
+          surface: dark ? '#151a23' : '#ffffff',
+          tooltipBg: dark ? 'rgba(21,26,35,0.96)' : 'rgba(255,255,255,0.96)',
+          tooltipBorder: dark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.1)',
+          tooltipText: dark ? '#f3f4f6' : '#0f1115',
+        };
+      }
 
-          plotData.layout.paper_bgcolor = 'rgba(0,0,0,0)';
-          plotData.layout.plot_bgcolor = 'rgba(0,0,0,0)';
-          if (!webglAvailable && container.id.startsWith('plot-scatter3d')) {
-            container.innerHTML = "<div class='p-4 text-center'><p class='fw-semibold'>3D rendering is not supported on this device.</p><p class='small text-muted'>Please enable WebGL or use a modern browser.</p></div>";
+      function decodeBdata(obj) {
+        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj;
+        if (!obj.bdata || !obj.dtype) return obj;
+        const bin = atob(obj.bdata);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const buf = bytes.buffer;
+        let typed;
+        switch (obj.dtype) {
+          case 'f8': typed = new Float64Array(buf); break;
+          case 'f4': typed = new Float32Array(buf); break;
+          case 'i4': typed = new Int32Array(buf); break;
+          case 'i2': typed = new Int16Array(buf); break;
+          case 'i1': typed = new Int8Array(buf); break;
+          case 'u4': typed = new Uint32Array(buf); break;
+          case 'u2': typed = new Uint16Array(buf); break;
+          case 'u1': typed = new Uint8Array(buf); break;
+          case 'i8':
+            return Array.from(new BigInt64Array(buf), n => Number(n));
+          case 'u8':
+            return Array.from(new BigUint64Array(buf), n => Number(n));
+          default:
+            return [];
+        }
+        return Array.from(typed);
+      }
+
+      function normalizePlotlyData(node) {
+        if (Array.isArray(node)) return node.map(normalizePlotlyData);
+        if (node && typeof node === 'object') {
+          if (node.bdata && node.dtype) return decodeBdata(node);
+          const out = {};
+          for (const k in node) {
+            if (Object.prototype.hasOwnProperty.call(node, k)) {
+              out[k] = normalizePlotlyData(node[k]);
+            }
+          }
+          return out;
+        }
+        return node;
+      }
+
+      function asArray(val) {
+        if (Array.isArray(val)) return val;
+        return decodeBdata(val) || [];
+      }
+
+      function computeHistogram(values, targetBins = 16) {
+        const nums = asArray(values).filter(v => typeof v === 'number' && Number.isFinite(v));
+        if (!nums.length) return { labels: [], counts: [] };
+        let min = Math.min(...nums);
+        let max = Math.max(...nums);
+        if (min === max) return { labels: [String(min.toFixed(1))], counts: [nums.length] };
+        const binCount = Math.min(targetBins, Math.max(6, Math.ceil(Math.sqrt(nums.length))));
+        const step = (max - min) / binCount;
+        const counts = new Array(binCount).fill(0);
+        for (const v of nums) {
+          const idx = Math.min(binCount - 1, Math.floor((v - min) / step));
+          counts[idx]++;
+        }
+        const fmt = (n) => Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(1)}k` : n.toFixed(Math.abs(step) < 1 ? 2 : 1);
+        const labels = counts.map((_, i) => fmt(min + i * step));
+        return { labels, counts };
+      }
+
+      function quantile(sorted, q) {
+        const pos = (sorted.length - 1) * q;
+        const base = Math.floor(pos);
+        const rest = pos - base;
+        if (sorted[base + 1] !== undefined) return sorted[base] + rest * (sorted[base + 1] - sorted[base]);
+        return sorted[base];
+      }
+
+      function buildEChartOption(plotData, key) {
+        const t = themeTokens();
+        const trace = (plotData.data && plotData.data[0]) || {};
+        const layout = plotData.layout || {};
+        const baseTooltip = {
+          backgroundColor: t.tooltipBg,
+          borderColor: t.tooltipBorder,
+          borderWidth: 1,
+          textStyle: { color: t.tooltipText, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 12 },
+          padding: [10, 14],
+          extraCssText: 'border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.18);'
+        };
+
+        // 1. Histogram -> Smooth rounded gradient bar chart
+        if (trace.type === 'histogram') {
+          const { labels, counts } = computeHistogram(trace.x || []);
+          return {
+            animationDuration: 650,
+            tooltip: { ...baseTooltip, trigger: 'axis', axisPointer: { type: 'shadow' } },
+            grid: { top: 20, right: 16, bottom: 38, left: 46 },
+            xAxis: {
+              type: 'category', data: labels,
+              axisLine: { lineStyle: { color: t.axis } },
+              axisLabel: { color: t.muted, fontSize: 11, fontFamily: 'Inter, sans-serif' },
+              axisTick: { show: false }
+            },
+            yAxis: {
+              type: 'value',
+              splitLine: { lineStyle: { color: t.grid, type: 'dashed' } },
+              axisLabel: { color: t.muted, fontSize: 11, fontFamily: 'Inter, sans-serif' }
+            },
+            series: [{
+              name: trace.name || 'Count',
+              type: 'bar',
+              data: counts,
+              barMaxWidth: 38,
+              itemStyle: {
+                borderRadius: [8, 8, 0, 0],
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                  { offset: 0, color: '#3b82f6' },
+                  { offset: 1, color: '#6366f1' }
+                ])
+              },
+              emphasis: { itemStyle: { color: '#2563eb' } }
+            }]
+          };
+        }
+
+        // 2. Bar chart -> Rounded gradient bar chart
+        if (trace.type === 'bar') {
+          return {
+            animationDuration: 650,
+            tooltip: { ...baseTooltip, trigger: 'axis', axisPointer: { type: 'shadow' } },
+            grid: { top: 20, right: 16, bottom: 48, left: 52 },
+            xAxis: {
+              type: 'category', data: trace.x || [],
+              axisLine: { lineStyle: { color: t.axis } },
+              axisLabel: { color: t.muted, fontSize: 11, rotate: (trace.x || []).length > 8 ? 24 : 0, fontFamily: 'Inter, sans-serif' },
+              axisTick: { show: false }
+            },
+            yAxis: {
+              type: 'value',
+              splitLine: { lineStyle: { color: t.grid, type: 'dashed' } },
+              axisLabel: { color: t.muted, fontSize: 11, fontFamily: 'Inter, sans-serif' }
+            },
+            series: [{
+              name: trace.name || 'Value',
+              type: 'bar',
+              data: (trace.y || []).map(v => typeof v === 'number' ? Number(v.toFixed(2)) : v),
+              barMaxWidth: 42,
+              itemStyle: {
+                borderRadius: [9, 9, 2, 2],
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                  { offset: 0, color: '#3b82f6' },
+                  { offset: 1, color: '#0ea5e9' }
+                ])
+              }
+            }]
+          };
+        }
+
+        // 3. Pie / Donut -> Sleek rounded-arc donut chart
+        if (trace.type === 'pie') {
+          const labels = trace.labels || [];
+          const values = trace.values || [];
+          return {
+            animationDuration: 700,
+            color: MODERN_PALETTE,
+            tooltip: { ...baseTooltip, trigger: 'item', formatter: '{b}: <b>{c}</b> ({d}%)' },
+            legend: {
+              bottom: 0, icon: 'circle', itemWidth: 9, itemHeight: 9,
+              textStyle: { color: t.text, fontSize: 11, fontFamily: 'Inter, sans-serif' }
+            },
+            series: [{
+              type: 'pie',
+              radius: ['52%', '76%'],
+              center: ['50%', '44%'],
+              avoidLabelOverlap: true,
+              itemStyle: { borderRadius: 8, borderColor: t.surface, borderWidth: 3 },
+              label: { show: false },
+              emphasis: {
+                scale: true, scaleSize: 6,
+                label: { show: true, fontSize: 13, fontWeight: 700, color: t.tooltipText, formatter: '{d}%' }
+              },
+              data: labels.map((l, i) => ({ name: l, value: values[i] }))
+            }]
+          };
+        }
+
+        // 4. Heatmap -> Crisp rounded correlation matrix
+        if (trace.type === 'heatmap') {
+          const xs = trace.x || [];
+          const ys = trace.y || [];
+          const z = trace.z || [];
+          const data = [];
+          for (let i = 0; i < ys.length; i++) {
+            for (let j = 0; j < xs.length; j++) {
+              const val = z[i] && z[i][j] != null ? Number(z[i][j].toFixed(2)) : 0;
+              data.push([j, i, val]);
+            }
+          }
+          return {
+            animationDuration: 600,
+            tooltip: {
+              ...baseTooltip, trigger: 'item',
+              formatter: (p) => `<b>${xs[p.data[0]]}</b> × <b>${ys[p.data[1]]}</b><br/>Correlation: <b>${p.data[2]}</b>`
+            },
+            grid: { top: 18, right: 64, bottom: 56, left: 86 },
+            xAxis: {
+              type: 'category', data: xs,
+              axisLine: { show: false }, axisTick: { show: false },
+              axisLabel: { color: t.muted, fontSize: 11, rotate: xs.length > 6 ? 25 : 0, fontFamily: 'Inter, sans-serif' }
+            },
+            yAxis: {
+              type: 'category', data: ys,
+              axisLine: { show: false }, axisTick: { show: false },
+              axisLabel: { color: t.muted, fontSize: 11, fontFamily: 'Inter, sans-serif' }
+            },
+            visualMap: {
+              min: -1, max: 1, calculable: false, orient: 'vertical', right: 8, top: 'center',
+              textStyle: { color: t.muted, fontSize: 10 },
+              inRange: { color: t.dark ? ['#1e293b', '#3b82f6', '#818cf8'] : ['#dbeafe', '#60a5fa', '#2563eb'] }
+            },
+            series: [{
+              type: 'heatmap',
+              data,
+              itemStyle: { borderRadius: 6, borderColor: t.surface, borderWidth: 3 },
+              label: {
+                show: xs.length <= 10, fontSize: 11, fontWeight: 600,
+                color: t.dark ? '#f8fafc' : '#0f172a',
+                fontFamily: 'Inter, sans-serif'
+              }
+            }]
+          };
+        }
+
+        // 5. Box plot -> Modern minimal quartile chart
+        if (trace.type === 'box') {
+          const names = [];
+          const stats = [];
+          (plotData.data || []).forEach(tr => {
+            const arr = (tr.y || []).filter(v => typeof v === 'number' && Number.isFinite(v)).sort((a, b) => a - b);
+            if (!arr.length) return;
+            names.push(tr.name || 'col');
+            stats.push([arr[0], quantile(arr, 0.25), quantile(arr, 0.5), quantile(arr, 0.75), arr[arr.length - 1]].map(n => Number(n.toFixed(2))));
+          });
+          return {
+            animationDuration: 650,
+            tooltip: {
+              ...baseTooltip, trigger: 'item',
+              formatter: (p) => `<b>${p.name}</b><br/>Max: ${p.data[5]}<br/>Q3: ${p.data[4]}<br/>Median: ${p.data[3]}<br/>Q1: ${p.data[2]}<br/>Min: ${p.data[1]}`
+            },
+            grid: { top: 20, right: 16, bottom: 38, left: 54 },
+            xAxis: {
+              type: 'category', data: names,
+              axisLine: { lineStyle: { color: t.axis } },
+              axisLabel: { color: t.muted, fontSize: 11, fontFamily: 'Inter, sans-serif' },
+              axisTick: { show: false }
+            },
+            yAxis: {
+              type: 'value',
+              splitLine: { lineStyle: { color: t.grid, type: 'dashed' } },
+              axisLabel: { color: t.muted, fontSize: 11, fontFamily: 'Inter, sans-serif' }
+            },
+            series: [{
+              type: 'boxplot',
+              data: stats,
+              itemStyle: { color: t.dark ? 'rgba(59,130,246,0.28)' : 'rgba(59,130,246,0.16)', borderColor: '#3b82f6', borderWidth: 2 }
+            }]
+          };
+        }
+
+        // 6. Line / Trend chart -> Smooth area line chart with vertical gradient
+        if ((trace.type === 'scatter' || trace.type === 'scattergl') && (trace.mode || '').includes('lines')) {
+          return {
+            animationDuration: 700,
+            tooltip: { ...baseTooltip, trigger: 'axis' },
+            grid: { top: 24, right: 20, bottom: 38, left: 52 },
+            xAxis: {
+              type: 'category', boundaryGap: false, data: trace.x || [],
+              axisLine: { lineStyle: { color: t.axis } },
+              axisLabel: { color: t.muted, fontSize: 11, fontFamily: 'Inter, sans-serif' },
+              axisTick: { show: false }
+            },
+            yAxis: {
+              type: 'value',
+              splitLine: { lineStyle: { color: t.grid, type: 'dashed' } },
+              axisLabel: { color: t.muted, fontSize: 11, fontFamily: 'Inter, sans-serif' }
+            },
+            series: [{
+              name: trace.name || 'Trend',
+              type: 'line',
+              smooth: 0.35,
+              showSymbol: false,
+              symbolSize: 7,
+              data: trace.y || [],
+              lineStyle: { width: 2.5, color: '#3b82f6' },
+              itemStyle: { color: '#3b82f6' },
+              areaStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                  { offset: 0, color: 'rgba(59,130,246,0.28)' },
+                  { offset: 1, color: 'rgba(59,130,246,0)' }
+                ])
+              }
+            }]
+          };
+        }
+
+        // 7. Scatter plot -> Glowing translucent dots
+        if (trace.type === 'scatter' || trace.type === 'scattergl') {
+          const xs = trace.x || [];
+          const ys = trace.y || [];
+          const pts = xs.map((x, i) => [x, ys[i]]);
+          return {
+            animationDuration: 600,
+            tooltip: {
+              ...baseTooltip, trigger: 'item',
+              formatter: (p) => `x: <b>${p.data[0]}</b><br/>y: <b>${p.data[1]}</b>`
+            },
+            grid: { top: 20, right: 20, bottom: 42, left: 52 },
+            xAxis: {
+              type: 'value', name: layout.xaxis?.title?.text || '',
+              nameLocation: 'middle', nameGap: 24, nameTextStyle: { color: t.muted, fontSize: 11 },
+              axisLine: { lineStyle: { color: t.axis } },
+              splitLine: { lineStyle: { color: t.grid, type: 'dashed' } },
+              axisLabel: { color: t.muted, fontSize: 11 }
+            },
+            yAxis: {
+              type: 'value', name: layout.yaxis?.title?.text || '',
+              nameTextStyle: { color: t.muted, fontSize: 11 },
+              splitLine: { lineStyle: { color: t.grid, type: 'dashed' } },
+              axisLabel: { color: t.muted, fontSize: 11 }
+            },
+            series: [{
+              type: 'scatter',
+              symbolSize: 8,
+              data: pts,
+              itemStyle: { color: 'rgba(59,130,246,0.72)', borderColor: '#93c5fd', borderWidth: 1 },
+              emphasis: { scale: 1.5 }
+            }]
+          };
+        }
+
+        return null;
+      }
+
+      function renderAllCharts() {
+        if (typeof echarts === 'undefined') {
+          document.querySelectorAll('.echarts-box').forEach(el => {
+            el.innerHTML = "<p class='p-3 text-muted small'>Chart library failed to load. Please check your internet connection and refresh.</p>";
+          });
+          return;
+        }
+
+        document.querySelectorAll('.echarts-box').forEach(el => {
+          const key = el.getAttribute('data-key');
+          let plotData;
+          try {
+            plotData = rawConfigs.get(key);
+            if (!plotData) {
+              plotData = normalizePlotlyData(JSON.parse(el.getAttribute('data-chart')));
+              rawConfigs.set(key, plotData);
+            }
+          } catch (e) {
+            console.error('Chart parse error for', key, e);
+            el.innerHTML = "<p class='p-3 text-muted small'>Failed to parse chart data.</p>";
             return;
           }
 
-          Plotly.newPlot(container.id, plotData.data, plotData.layout, {
-            responsive: true,
-            displayModeBar: true,
-            displaylogo: false,
-            modeBarButtonsToRemove: ['sendDataToCloud', 'select2d', 'lasso2d']
-          });
+          try {
+            const firstType = plotData.data?.[0]?.type;
+            if (firstType === 'scatter3d') {
+              if (window.Plotly) {
+                plotData.layout.paper_bgcolor = 'rgba(0,0,0,0)';
+                plotData.layout.plot_bgcolor = 'rgba(0,0,0,0)';
+                Plotly.newPlot(el.id, plotData.data, plotData.layout, { responsive: true, displaylogo: false });
+              }
+              return;
+            }
 
-          container.removeAllListeners('plotly_hover');
-          container.removeAllListeners('plotly_unhover');
-          container.removeAllListeners('plotly_click');
-        } catch (e) {
-          console.error("Error rendering chart:", e);
-          container.innerHTML = "<p class='p-3 text-muted'>Failed to render chart.</p>";
+            const option = buildEChartOption(plotData, key);
+            if (!option) {
+              el.innerHTML = "<p class='p-3 text-muted small'>Unsupported chart type.</p>";
+              return;
+            }
+
+            let inst = instances.get(key);
+            if (!inst) {
+              inst = echarts.init(el, null, { renderer: 'canvas' });
+              instances.set(key, inst);
+            }
+            inst.setOption(option, true);
+          } catch (e) {
+            console.error('Chart render error for', key, e);
+            el.innerHTML = "<p class='p-3 text-muted small'>Failed to render chart.</p>";
+          }
+        });
+      }
+
+      function setupFilters() {
+        const bar = document.getElementById('chart-filter-bar');
+        const items = Array.from(document.querySelectorAll('.chart-grid-item'));
+        if (!bar || items.length < 2) return;
+
+        const cats = new Set(items.map(el => el.getAttribute('data-category')));
+        const labels = {
+          all: 'All charts',
+          distributions: 'Distributions',
+          trends: 'Trends',
+          relationships: 'Relationships',
+          categories: 'Categories'
+        };
+        const ordered = ['all', 'trends', 'relationships', 'distributions', 'categories'].filter(c => c === 'all' || cats.has(c));
+
+        ordered.forEach((cat, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'chart-filter-pill' + (idx === 0 ? ' is-active' : '');
+          btn.textContent = labels[cat] || cat;
+          btn.addEventListener('click', () => {
+            bar.querySelectorAll('.chart-filter-pill').forEach(p => p.classList.remove('is-active'));
+            btn.classList.add('is-active');
+            items.forEach(item => {
+              const show = cat === 'all' || item.getAttribute('data-category') === cat;
+              item.style.display = show ? '' : 'none';
+            });
+            setTimeout(() => instances.forEach(inst => inst.resize()), 80);
+          });
+          bar.appendChild(btn);
+        });
+      }
+
+      function setupActions() {
+        document.querySelectorAll('[data-action="download"]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-key');
+            const inst = instances.get(key);
+            if (!inst) return;
+            const url = inst.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: isDarkMode() ? '#151a23' : '#ffffff' });
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `clearlytics-${key}.png`;
+            a.click();
+          });
+        });
+
+        const modal = document.getElementById('chart-modal');
+        const modalTitle = document.getElementById('chart-modal-title');
+        const modalCanvas = document.getElementById('chart-modal-canvas');
+        const modalClose = document.getElementById('chart-modal-close');
+
+        const closeModal = () => {
+          modal.classList.remove('is-open');
+          activeModalKey = null;
+          if (modalChart) {
+            modalChart.dispose();
+            modalChart = null;
+          }
+        };
+
+        document.querySelectorAll('[data-action="expand"]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-key');
+            const plotData = rawConfigs.get(key);
+            if (!plotData || plotData.data?.[0]?.type === 'scatter3d') return;
+            activeModalKey = key;
+            const srcEl = document.getElementById(`chart-${key}`);
+            modalTitle.textContent = srcEl ? srcEl.getAttribute('data-title') : 'Chart';
+            modal.classList.add('is-open');
+            setTimeout(() => {
+              if (modalChart) modalChart.dispose();
+              modalChart = echarts.init(modalCanvas, null, { renderer: 'canvas' });
+              modalChart.setOption(buildEChartOption(plotData, key), true);
+            }, 30);
+          });
+        });
+
+        modalClose.addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal.classList.contains('is-open')) closeModal(); });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        renderAllCharts();
+        setupFilters();
+        setupActions();
+      });
+
+      window.addEventListener('resize', () => {
+        instances.forEach(inst => inst.resize());
+        if (modalChart) modalChart.resize();
+      });
+
+      window.addEventListener('clearlytics:themechange', () => {
+        renderAllCharts();
+        if (modalChart && activeModalKey) {
+          modalChart.setOption(buildEChartOption(rawConfigs.get(activeModalKey), activeModalKey), true);
         }
       });
-    });
+    })();
   </script>
 </body>
 

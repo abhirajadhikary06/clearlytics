@@ -1,4 +1,4 @@
-// Clearlytics – theme helpers
+// Clearlytics – theme, tooltips & auto-dismissing toast helpers
 document.addEventListener('DOMContentLoaded', () => {
   // 1. Optional tooltip for elements carrying data-tooltip attributes
   const tooltip = document.createElement('div');
@@ -46,7 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
     el.addEventListener('mouseleave', hideTooltip);
   });
 
-  // 2. Dark mode toggle (simple switch)
+  // 2. Dark mode toggle (simple switch + custom event for charts)
   const themeToggles = document.querySelectorAll('.theme-toggle');
 
   const updateToggleUI = (isDark) => {
@@ -63,6 +63,8 @@ document.addEventListener('DOMContentLoaded', () => {
       document.documentElement.removeAttribute('data-theme');
       localStorage.setItem('theme', 'light');
     }
+
+    window.dispatchEvent(new CustomEvent('clearlytics:themechange', { detail: { isDark } }));
   };
 
   const initTheme = () => {
@@ -72,7 +74,6 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   initTheme();
-
   window.addEventListener('pageshow', initTheme);
 
   themeToggles.forEach(btn => {
@@ -80,5 +81,57 @@ document.addEventListener('DOMContentLoaded', () => {
       const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
       updateToggleUI(!isDark);
     });
+  });
+
+  // 3. Auto-dismissing floating toast notifications (4s)
+  const dismissToast = (toast) => {
+    if (!toast || toast.classList.contains('is-leaving')) return;
+    toast.classList.add('is-leaving');
+    setTimeout(() => toast.remove(), 320);
+  };
+
+  document.querySelectorAll('.flash-toast').forEach((toast, idx) => {
+    const duration = 4000;
+    let remaining = duration;
+    let startTime = Date.now();
+    let timerId = null;
+
+    const progress = toast.querySelector('.flash-toast-progress');
+    const closeBtn = toast.querySelector('.flash-toast-close');
+
+    if (progress) {
+      progress.style.animationDuration = `${duration}ms`;
+    }
+
+    const startTimer = () => {
+      startTime = Date.now();
+      if (progress) progress.style.animationPlayState = 'running';
+      timerId = setTimeout(() => dismissToast(toast), remaining);
+    };
+
+    const pauseTimer = () => {
+      if (timerId) clearTimeout(timerId);
+      remaining -= Date.now() - startTime;
+      if (progress) progress.style.animationPlayState = 'paused';
+    };
+
+    // Stagger entrance slightly
+    setTimeout(() => {
+      toast.classList.add('is-visible');
+      startTimer();
+    }, 60 + idx * 90);
+
+    toast.addEventListener('mouseenter', pauseTimer);
+    toast.addEventListener('mouseleave', () => {
+      if (remaining > 300) startTimer();
+      else dismissToast(toast);
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        if (timerId) clearTimeout(timerId);
+        dismissToast(toast);
+      });
+    }
   });
 });
