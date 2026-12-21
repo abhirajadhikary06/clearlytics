@@ -177,14 +177,14 @@ body.landing-body {
   gap: 0.55rem;
 }
 
-/* --- Pill Buttons --- */
+/* --- Boxy Rounded Buttons --- */
 .lp-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.42rem;
   padding: 0.54rem 1.12rem;
-  border-radius: 999px;
+  border-radius: 10px;
   font-size: 0.875rem;
   font-weight: 550;
   text-decoration: none;
