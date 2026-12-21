@@ -8,7 +8,7 @@ import polars as pl
 
 from utils import logconf  # noqa: F401  (installs the root logging handler)
 
-logger = logging.getLogger("datastudio.loader")
+logger = logging.getLogger("clearlytics.loader")
 
 
 def _resolve_source(

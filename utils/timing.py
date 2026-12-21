@@ -8,7 +8,7 @@ from typing import Dict, Optional
 
 from utils import logconf  # noqa: F401  (installs the root logging handler)
 
-logger = logging.getLogger("datastudio.timing")
+logger = logging.getLogger("clearlytics.timing")
 
 
 @contextmanager

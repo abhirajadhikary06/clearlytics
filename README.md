@@ -1,6 +1,6 @@
-# Data Studio
+# Clearlytics
 
-Data Studio is a web application for quick data exploration. Upload a dataset (CSV, TSV, JSON, NDJSON, Excel, Parquet, Avro, or Arrow/Feather) and get summary statistics, structure overviews, narrative insights, and interactive 3D charts — all wrapped in a clean, plain interface with dark mode support.
+Clearlytics is a web application for quick data exploration. Upload a dataset (CSV, TSV, JSON, NDJSON, Excel, Parquet, Avro, or Arrow/Feather) and get summary statistics, structure overviews, narrative insights, and interactive 3D charts — all wrapped in a clean, plain interface with dark mode support.
 
 ---
 
@@ -58,7 +58,7 @@ Data Studio is a web application for quick data exploration. Upload a dataset (C
 ### 2. Clone the Repository
 ```bash
 git clone <your-repository-url>
-cd DataStudio
+cd clearlytics
 ```
 
 ### 3. Backend Setup
@@ -93,6 +93,8 @@ FLASK_SECRET_KEY="your_random_secret_key"
 
 ### 5. Database Setup
 Run the queries in `sql/neon_setup.sql` against your Neon database — or simply run `python scripts/setup_database.py`.
+
+You can also verify object storage credentials and connectivity with `python scripts/setup_storage.py` (exit code 0 means uploads/downloads will work).
 
 ### 6. Tests
 Install dev dependencies and run the suite:

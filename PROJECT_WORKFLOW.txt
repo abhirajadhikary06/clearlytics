@@ -1,10 +1,10 @@
 ================================================================================
-                      DATA STUDIO. - PROJECT DOCUMENTATION
+                      CLEARLYTICS - PROJECT DOCUMENTATION
 ================================================================================
 
 1. PROJECT OVERVIEW
 --------------------------------------------------------------------------------
-Data Studio is a next-generation web application designed for immersive 
+Clearlytics is a next-generation web application designed for immersive 
 data exploration. It allows users to upload datasets (CSV, Excel, JSON) and 
 automatically generates summary statistics and interactive 3D statistical 
 models. The project features a clean, plain design system with a 

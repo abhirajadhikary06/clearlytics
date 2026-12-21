@@ -57,7 +57,7 @@ load_dotenv(override=True)
 # the level and create the app-scoped logger.
 import logging
 
-logger = logging.getLogger("datastudio.app")
+logger = logging.getLogger("clearlytics.app")
 logger.setLevel(os.getenv("LOG_LEVEL", "INFO").upper())
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -424,7 +424,7 @@ def signup():
         session["user"]  = user_id
         session["email"] = email
         session.permanent = True
-        flash("Account created! Welcome to Data Studio.", "success")
+        flash("Account created! Welcome to Clearlytics.", "success")
         return redirect(url_for("index"))
 
     return render_template("signup.html")
@@ -597,7 +597,7 @@ def new_file():
 @app.route("/health")
 def health():
     """Service health including a real database round-trip (SELECT 1)."""
-    payload = {"status": "ok", "service": "data-studio", "storage_probe": "/health/storage"}
+    payload = {"status": "ok", "service": "clearlytics", "storage_probe": "/health/storage"}
 
     if not DATABASE_URL:
         payload.update(status="degraded", database="unconfigured")

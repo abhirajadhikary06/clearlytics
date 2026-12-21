@@ -1,4 +1,4 @@
-// Data Studio – theme helpers
+// Clearlytics – theme helpers
 document.addEventListener('DOMContentLoaded', () => {
   // 1. Optional tooltip for elements carrying data-tooltip attributes
   const tooltip = document.createElement('div');
@@ -25,7 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tooltip.style.display = 'none';
   };
 
-  window.DataStudio = { showTooltip, hideTooltip };
+  window.Clearlytics = { showTooltip, hideTooltip };
 
   window.addEventListener('mousedown', () => {
     if (tooltip.style.display === 'block') hideTooltip();

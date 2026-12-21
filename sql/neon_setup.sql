@@ -1,5 +1,5 @@
 -- =============================================================
--- DataStudio – Neon (PostgreSQL) Schema
+-- Clearlytics – Neon (PostgreSQL) Schema
 -- Run this once against your Neon database.
 -- =============================================================
 

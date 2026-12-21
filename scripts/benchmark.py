@@ -1,4 +1,4 @@
-"""Benchmark: polars-native processing times for the Data Studio pipeline.
+"""Benchmark: polars-native processing times for the Clearlytics pipeline.
 
 Usage:
     python scripts/benchmark.py              # default sizes
