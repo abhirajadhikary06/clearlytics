@@ -48,6 +48,7 @@
         <a href="{{ url_for('index') }}" class="btn-ghost-pill">Upload</a>
         <a href="{{ url_for('sources') }}" class="btn-ghost-pill">Sources</a>
         <a href="{{ url_for('compare') }}" class="btn-ghost-pill">Compare</a>
+        <a href="{{ url_for('workspaces') }}" class="btn-ghost-pill">Workspaces</a>
         <a href="{{ url_for('settings') }}" class="btn-neo-outline">Settings</a>
       </div>
     </div>
@@ -143,7 +144,20 @@
             <button type="submit" class="btn-ghost-pill py-1 px-3">Rename</button>
           </form>
 
-          <div class="d-flex gap-2 ms-auto">
+          <div class="d-flex gap-2 ms-auto flex-wrap">
+            {% if workspaces %}
+            <form method="post" action="{{ url_for('add_workspace_analysis', workspace_id=workspaces[0].id) }}" class="d-flex gap-1 m-0"
+              onsubmit="this.action='/workspaces/' + this.querySelector('select').value + '/analyses';">
+              <input type="hidden" name="analysis_id" value="{{ r.id }}">
+              <input type="hidden" name="next" value="{{ url_for('reports') }}">
+              <select class="form-select form-select-sm" style="max-width: 170px;" aria-label="Workspace">
+                {% for ws in workspaces %}
+                <option value="{{ ws.id }}">{{ ws.name }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn-ghost-pill py-1 px-2">Add to workspace</button>
+            </form>
+            {% endif %}
             {% if r.is_shared %}
             <form method="post" action="{{ url_for('revoke_report', analysis_id=r.id) }}" class="m-0">
               <button type="submit" class="btn-neo-outline py-1 px-3">Revoke link</button>

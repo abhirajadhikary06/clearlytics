@@ -46,6 +46,13 @@ from utils.compare import compare_datasets
 from utils.explore import ExplorationError, apply_exploration, build_custom_chart_data
 from utils.quality import run_data_quality_checks
 from utils.saved_analyses import SavedAnalysisStore, render_report_csv, render_report_html
+from utils.workspaces import (
+    WorkspacePermissionError,
+    WorkspaceService,
+    can_comment,
+    can_edit,
+    can_manage_members,
+)
 from utils.analysis import (
     basic_statistics,
     column_overview,
@@ -108,6 +115,9 @@ def get_db():
     conn = psycopg2.connect(DATABASE_URL, cursor_factory=psycopg2.extras.RealDictCursor)
     conn.autocommit = False
     return conn
+
+
+workspace_service = WorkspaceService(get_db)
 
 
 # ---------------------------------------------------------------------------
@@ -853,8 +863,17 @@ def api_quality():
 @app.route("/reports")
 @login_required
 def reports():
-    items = analysis_store.list_for_user(session.get("user"))
-    return render_template("reports.html", reports=items)
+    user_id = session.get("user")
+    items = analysis_store.list_for_user(user_id)
+    editable_workspaces = []
+    try:
+        editable_workspaces = [
+            ws for ws in workspace_service.list_workspaces_for_user(user_id)
+            if can_edit(ws.get("role"))
+        ]
+    except Exception:
+        editable_workspaces = []
+    return render_template("reports.html", reports=items, workspaces=editable_workspaces)
 
 
 @app.route("/reports/save", methods=["POST"])
@@ -994,6 +1013,254 @@ def view_shared_report(token: str):
     if not record:
         return "Shared report not found or link has been revoked.", 404
     return render_report_html(record), 200, {"Content-Type": "text/html; charset=utf-8"}
+
+
+# ---------------------------------------------------------------------------
+# Routes – Workspaces, Permissions & Comments
+# ---------------------------------------------------------------------------
+
+@app.route("/workspaces", methods=["GET", "POST"])
+@login_required
+def workspaces():
+    user_id = session.get("user")
+    if request.method == "POST":
+        name = request.form.get("name", "")
+        description = request.form.get("description", "")
+        try:
+            ws = workspace_service.create_workspace(user_id, name, description)
+            flash(f"Created workspace '{ws['name']}'.", "success")
+            return redirect(url_for("workspace_detail", workspace_id=ws["id"]))
+        except ValueError as exc:
+            flash(str(exc), "warning")
+        except Exception as err:
+            flash(f"Could not create workspace: {err}", "danger")
+        return redirect(url_for("workspaces"))
+
+    try:
+        items = workspace_service.list_workspaces_for_user(user_id)
+    except Exception as err:
+        flash(f"Could not load workspaces: {err}", "danger")
+        items = []
+    return render_template("workspaces.html", workspaces=items)
+
+
+@app.route("/workspaces/<workspace_id>")
+@login_required
+def workspace_detail(workspace_id: str):
+    user_id = session.get("user")
+    try:
+        ws = workspace_service.get_workspace_for_user(workspace_id, user_id)
+        if not ws:
+            flash("Workspace not found or you do not have access.", "danger")
+            return redirect(url_for("workspaces"))
+        members = workspace_service.list_members(workspace_id, user_id)
+        analyses = workspace_service.list_workspace_analyses(workspace_id, user_id)
+        my_saved = analysis_store.list_for_user(user_id) if can_edit(ws.get("role")) else []
+    except WorkspacePermissionError as exc:
+        flash(str(exc), "danger")
+        return redirect(url_for("workspaces"))
+    except Exception as err:
+        flash(f"Error loading workspace: {err}", "danger")
+        return redirect(url_for("workspaces"))
+
+    return render_template(
+        "workspace_detail.html",
+        workspace=ws,
+        members=members,
+        analyses=analyses,
+        my_saved=my_saved,
+        is_owner=can_manage_members(ws.get("role")),
+        is_editor=can_edit(ws.get("role")),
+        can_comment=can_comment(ws.get("role")),
+    )
+
+
+@app.route("/workspaces/<workspace_id>/delete", methods=["POST"])
+@login_required
+def delete_workspace(workspace_id: str):
+    try:
+        workspace_service.delete_workspace(workspace_id, session.get("user"))
+        flash("Workspace deleted.", "success")
+    except WorkspacePermissionError as exc:
+        flash(str(exc), "danger")
+    except Exception as err:
+        flash(f"Could not delete workspace: {err}", "danger")
+    return redirect(url_for("workspaces"))
+
+
+@app.route("/workspaces/<workspace_id>/members", methods=["POST"])
+@login_required
+def manage_workspace_member(workspace_id: str):
+    email = request.form.get("email", "")
+    role = request.form.get("role", "viewer")
+    try:
+        member = workspace_service.add_or_update_member(
+            workspace_id, session.get("user"), email, role
+        )
+        flash(f"Updated {member['email']} to {member['role']}.", "success")
+    except (WorkspacePermissionError, ValueError) as exc:
+        flash(str(exc), "warning" if isinstance(exc, ValueError) else "danger")
+    except Exception as err:
+        flash(f"Could not update member: {err}", "danger")
+    return redirect(url_for("workspace_detail", workspace_id=workspace_id))
+
+
+@app.route("/workspaces/<workspace_id>/members/<target_user_id>/remove", methods=["POST"])
+@login_required
+def remove_workspace_member(workspace_id: str, target_user_id: str):
+    try:
+        workspace_service.remove_member(workspace_id, session.get("user"), target_user_id)
+        flash("Member removed from workspace.", "success")
+    except (WorkspacePermissionError, ValueError) as exc:
+        flash(str(exc), "warning" if isinstance(exc, ValueError) else "danger")
+    except Exception as err:
+        flash(f"Could not remove member: {err}", "danger")
+    return redirect(url_for("workspace_detail", workspace_id=workspace_id))
+
+
+@app.route("/workspaces/<workspace_id>/analyses", methods=["POST"])
+@login_required
+def add_workspace_analysis(workspace_id: str):
+    user_id = session.get("user")
+    analysis_id = (request.form.get("analysis_id") or "").strip()
+    next_url = request.form.get("next") or url_for("workspace_detail", workspace_id=workspace_id)
+    record = analysis_store.get(user_id, analysis_id)
+    if not record:
+        flash("Saved analysis not found.", "danger")
+        return redirect(next_url)
+    try:
+        workspace_service.add_analysis_to_workspace(
+            workspace_id,
+            user_id,
+            owner_id=user_id,
+            analysis_id=record["id"],
+            name=record["name"],
+            filename=record.get("filename") or "",
+        )
+        flash(f"Added '{record['name']}' to workspace.", "success")
+    except WorkspacePermissionError as exc:
+        flash(str(exc), "danger")
+    except Exception as err:
+        flash(f"Could not add analysis: {err}", "danger")
+    return redirect(next_url)
+
+
+@app.route("/workspaces/<workspace_id>/analyses/<analysis_id>")
+@login_required
+def workspace_analysis_detail(workspace_id: str, analysis_id: str):
+    user_id = session.get("user")
+    try:
+        ws = workspace_service.get_workspace_for_user(workspace_id, user_id)
+        if not ws:
+            flash("Workspace not found or you do not have access.", "danger")
+            return redirect(url_for("workspaces"))
+        item = workspace_service.get_workspace_analysis(workspace_id, user_id, analysis_id)
+        if not item:
+            flash("Analysis not found in this workspace.", "danger")
+            return redirect(url_for("workspace_detail", workspace_id=workspace_id))
+        record = analysis_store.get(item["owner_id"], analysis_id)
+        comments = workspace_service.list_comments(workspace_id, user_id, analysis_id)
+    except WorkspacePermissionError as exc:
+        flash(str(exc), "danger")
+        return redirect(url_for("workspaces"))
+    except Exception as err:
+        flash(f"Could not load analysis: {err}", "danger")
+        return redirect(url_for("workspace_detail", workspace_id=workspace_id))
+
+    return render_template(
+        "workspace_analysis.html",
+        workspace=ws,
+        item=item,
+        record=record,
+        comments=comments,
+        is_editor=can_edit(ws.get("role")),
+        can_comment=can_comment(ws.get("role")),
+        current_user_id=user_id,
+    )
+
+
+@app.route("/workspaces/<workspace_id>/analyses/<analysis_id>/open", methods=["POST"])
+@login_required
+def open_workspace_analysis(workspace_id: str, analysis_id: str):
+    user_id = session.get("user")
+    try:
+        item = workspace_service.get_workspace_analysis(workspace_id, user_id, analysis_id)
+        if not item:
+            flash("Analysis not found in this workspace.", "danger")
+            return redirect(url_for("workspace_detail", workspace_id=workspace_id))
+        record = analysis_store.get(item["owner_id"], analysis_id)
+        if not record:
+            flash("Underlying analysis snapshot is missing.", "danger")
+            return redirect(url_for("workspace_detail", workspace_id=workspace_id))
+        if record.get("filename"):
+            session["last_filename"] = record["filename"]
+        session["exploration_state"] = record.get("exploration") or {}
+        return redirect(url_for("dashboard"))
+    except WorkspacePermissionError as exc:
+        flash(str(exc), "danger")
+        return redirect(url_for("workspaces"))
+
+
+@app.route("/workspaces/<workspace_id>/analyses/<analysis_id>/rename", methods=["POST"])
+@login_required
+def rename_workspace_analysis(workspace_id: str, analysis_id: str):
+    new_name = request.form.get("name", "")
+    try:
+        workspace_service.update_workspace_analysis_name(
+            workspace_id, session.get("user"), analysis_id, new_name
+        )
+        flash("Workspace analysis renamed.", "success")
+    except (WorkspacePermissionError, ValueError) as exc:
+        flash(str(exc), "warning" if isinstance(exc, ValueError) else "danger")
+    except Exception as err:
+        flash(f"Could not rename analysis: {err}", "danger")
+    return redirect(url_for("workspace_analysis_detail", workspace_id=workspace_id, analysis_id=analysis_id))
+
+
+@app.route("/workspaces/<workspace_id>/analyses/<analysis_id>/remove", methods=["POST"])
+@login_required
+def remove_workspace_analysis(workspace_id: str, analysis_id: str):
+    try:
+        workspace_service.remove_analysis_from_workspace(
+            workspace_id, session.get("user"), analysis_id
+        )
+        flash("Analysis removed from workspace.", "success")
+    except WorkspacePermissionError as exc:
+        flash(str(exc), "danger")
+    except Exception as err:
+        flash(f"Could not remove analysis: {err}", "danger")
+    return redirect(url_for("workspace_detail", workspace_id=workspace_id))
+
+
+@app.route("/workspaces/<workspace_id>/analyses/<analysis_id>/comments", methods=["POST"])
+@login_required
+def add_workspace_comment(workspace_id: str, analysis_id: str):
+    user_id = session.get("user")
+    author_email = session.get("email") or "member"
+    body = request.form.get("body", "")
+    try:
+        workspace_service.add_comment(
+            workspace_id, user_id, author_email, analysis_id, body
+        )
+        flash("Comment posted.", "success")
+    except (WorkspacePermissionError, ValueError) as exc:
+        flash(str(exc), "warning" if isinstance(exc, ValueError) else "danger")
+    except Exception as err:
+        flash(f"Could not post comment: {err}", "danger")
+    return redirect(url_for("workspace_analysis_detail", workspace_id=workspace_id, analysis_id=analysis_id))
+
+
+@app.route("/workspaces/<workspace_id>/analyses/<analysis_id>/comments/<comment_id>/delete", methods=["POST"])
+@login_required
+def delete_workspace_comment(workspace_id: str, analysis_id: str, comment_id: str):
+    try:
+        workspace_service.delete_comment(workspace_id, session.get("user"), comment_id)
+        flash("Comment deleted.", "success")
+    except WorkspacePermissionError as exc:
+        flash(str(exc), "danger")
+    except Exception as err:
+        flash(f"Could not delete comment: {err}", "danger")
+    return redirect(url_for("workspace_analysis_detail", workspace_id=workspace_id, analysis_id=analysis_id))
 
 
 @app.route("/new-file")
