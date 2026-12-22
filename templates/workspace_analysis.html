@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ item.name }} — {{ workspace.name }} — clearlytics</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script>
+    (function () {
+      if (localStorage.getItem('theme') === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+    })();
+  </script>
+</head>
+
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb ambient-orb-1"></div>
+    <div class="ambient-orb ambient-orb-2"></div>
+    <div class="ambient-orb ambient-orb-3"></div>
+  </div>
+
+  <nav class="app-nav">
+    <div class="app-nav-inner">
+      <a class="app-brand" href="{{ url_for('index') }}">
+        <span class="app-brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="8" cy="8" r="4.1" />
+            <circle cx="16" cy="8" r="4.1" />
+            <circle cx="8" cy="16" r="4.1" />
+            <circle cx="16" cy="16" r="4.1" />
+          </svg>
+        </span>
+        <span>clearlytics</span>
+      </a>
+      <div class="app-nav-actions">
+        <button type="button" class="theme-toggle" role="switch" aria-checked="false"
+          aria-label="Toggle dark mode"></button>
+        <a href="{{ url_for('workspace_detail', workspace_id=workspace.id) }}" class="btn-ghost-pill">{{ workspace.name }}</a>
+        <a href="{{ url_for('workspaces') }}" class="btn-ghost-pill">Workspaces</a>
+        <a href="{{ url_for('reports') }}" class="btn-ghost-pill">Reports</a>
+      </div>
+    </div>
+  </nav>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="toast-stack" aria-live="polite" aria-atomic="true">
+    {% for category, message in messages %}
+    {% set t_type = 'danger' if category == 'danger' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' %}
+    <div class="flash-toast flash-toast-{{ t_type }}" role="status">
+      <span class="flash-toast-msg">{{ message }}</span>
+      <button type="button" class="flash-toast-close" aria-label="Dismiss">&times;</button>
+      <span class="flash-toast-progress" aria-hidden="true"></span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+
+  <main class="dash-container" style="max-width: 960px;">
+    <div class="dash-header mb-4">
+      <div>
+        <div class="auth-header-tag">{{ workspace.name }} &middot; Role: <strong class="text-capitalize">{{ workspace.role }}</strong></div>
+        <h1 class="hero-heading">{{ item.name }}</h1>
+        <p class="text-muted mb-0">
+          Dataset: <strong>{{ item.filename }}</strong>
+          {% if record %}
+          &middot; {{ record.row_count }} rows &middot; {{ record.column_count }} columns
+          {% endif %}
+        </p>
+      </div>
+      <div class="d-flex gap-2">
+        {% if record %}
+        <form method="post" action="{{ url_for('open_workspace_analysis', workspace_id=workspace.id, analysis_id=item.analysis_id) }}" class="m-0">
+          <button type="submit" class="btn-neo">Open in dashboard</button>
+        </form>
+        {% endif %}
+        <a href="{{ url_for('workspace_detail', workspace_id=workspace.id) }}" class="btn-neo-outline">Back to workspace</a>
+      </div>
+    </div>
+
+    {% if is_editor %}
+    <form method="post" action="{{ url_for('rename_workspace_analysis', workspace_id=workspace.id, analysis_id=item.analysis_id) }}" class="neo-box p-3 mb-4 d-flex gap-2 align-items-center flex-wrap">
+      <input type="text" name="name" class="form-control flex-grow-1" value="{{ item.name }}" required aria-label="Rename analysis">
+      <button type="submit" class="btn-neo-outline py-1 px-3">Rename</button>
+    </form>
+    {% endif %}
+
+    {% if record and record.insights %}
+    <div class="neo-box p-4 mb-4">
+      <h2 class="section-heading mb-3">Snapshot insights</h2>
+      <div class="row g-3">
+        {% for ins in record.insights[:6] %}
+        <div class="col-md-4">
+          <div class="p-3 rounded-3" style="background: var(--bg-surface); border: 1px solid var(--border-color);">
+            <div class="small fw-semibold mb-1">{{ ins.column }}</div>
+            <div class="small text-muted">Min: {{ ins.min }} &middot; Avg: {{ ins.avg }} &middot; Max: {{ ins.max }}</div>
+            {% if ins.trend %}
+            <div class="small text-muted">Trend: {{ ins.trend }}</div>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="neo-box p-4">
+      <h2 class="section-heading mb-3">Comments ({{ comments|length }})</h2>
+
+      {% if comments %}
+      <div class="d-flex flex-column gap-3 mb-4">
+        {% for c in comments %}
+        <div class="p-3 rounded-3" style="background: var(--bg-surface); border: 1px solid var(--border-color);">
+          <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+            <span class="small fw-semibold">{{ c.author_email }}</span>
+            <div class="d-flex align-items-center gap-2">
+              <span class="small text-muted">{{ c.created_at }}</span>
+              {% if is_editor or c.user_id == current_user_id %}
+              <form method="post" action="{{ url_for('delete_workspace_comment', workspace_id=workspace.id, analysis_id=item.analysis_id, comment_id=c.id) }}" class="m-0">
+                <button type="submit" class="btn-danger-soft py-0 px-2 small">Delete</button>
+              </form>
+              {% endif %}
+            </div>
+          </div>
+          <p class="mb-0 small" style="white-space: pre-wrap;">{{ c.body }}</p>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="small text-muted mb-4">No comments yet. Start the discussion below.</p>
+      {% endif %}
+
+      {% if can_comment %}
+      <form method="post" action="{{ url_for('add_workspace_comment', workspace_id=workspace.id, analysis_id=item.analysis_id) }}">
+        <label class="form-label small text-muted" for="comment-body">Add a comment</label>
+        <textarea id="comment-body" name="body" class="form-control mb-2" rows="3" maxlength="2000" placeholder="Share an observation or question about this analysis..." required></textarea>
+        <button type="submit" class="btn-neo">Post comment</button>
+      </form>
+      {% endif %}
+    </div>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</body>
+</html>
