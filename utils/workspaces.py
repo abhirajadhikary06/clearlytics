@@ -1,6 +1,7 @@
 """Collaboration service: workspaces, viewer/editor/owner permissions, and comments."""
 from __future__ import annotations
 
+import threading
 from typing import Any, Callable, Dict, List, Optional
 
 VALID_ROLES = ("viewer", "editor", "owner")
@@ -46,8 +47,118 @@ def can_manage_members(role: Optional[str]) -> bool:
 class WorkspaceService:
     """PostgreSQL-backed workspace, member-permission, and comment operations."""
 
+    _SCHEMA_CHECK_SQL = """
+        SELECT
+            to_regclass('public.workspaces') IS NOT NULL
+            AND to_regclass('public.workspace_members') IS NOT NULL
+            AND to_regclass('public.workspace_analyses') IS NOT NULL
+            AND to_regclass('public.analysis_comments') IS NOT NULL AS ready
+    """
+
+    _SCHEMA_DDL_SQL = """
+        CREATE OR REPLACE FUNCTION public.set_updated_at()
+        RETURNS TRIGGER LANGUAGE plpgsql AS $$
+        BEGIN
+            NEW.updated_at = now();
+            RETURN NEW;
+        END;
+        $$;
+
+        CREATE TABLE IF NOT EXISTS public.workspaces (
+            id          UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+            name        TEXT        NOT NULL,
+            description TEXT        NOT NULL DEFAULT '',
+            owner_id    UUID        NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+            created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+            updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+
+        DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_trigger WHERE tgname = 'trg_workspaces_updated_at'
+            ) THEN
+                CREATE TRIGGER trg_workspaces_updated_at
+                    BEFORE UPDATE ON public.workspaces
+                    FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+            END IF;
+        END;
+        $$;
+
+        CREATE TABLE IF NOT EXISTS public.workspace_members (
+            workspace_id UUID        NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+            user_id      UUID        NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+            role         TEXT        NOT NULL CHECK (role IN ('owner', 'editor', 'viewer')),
+            added_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+            PRIMARY KEY (workspace_id, user_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS public.workspace_analyses (
+            id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+            workspace_id  UUID        NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+            owner_id      UUID        NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+            analysis_id   TEXT        NOT NULL,
+            name          TEXT        NOT NULL,
+            filename      TEXT        NOT NULL,
+            added_by      UUID        NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+            created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+            UNIQUE (workspace_id, owner_id, analysis_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS public.analysis_comments (
+            id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+            workspace_id  UUID        NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+            analysis_id   TEXT        NOT NULL,
+            user_id       UUID        NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+            author_email  TEXT        NOT NULL,
+            body          TEXT        NOT NULL,
+            created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_workspace_members_user ON public.workspace_members(user_id);
+        CREATE INDEX IF NOT EXISTS idx_workspace_analyses_ws ON public.workspace_analyses(workspace_id);
+        CREATE INDEX IF NOT EXISTS idx_analysis_comments_lookup ON public.analysis_comments(workspace_id, analysis_id, created_at);
+    """
+
     def __init__(self, get_db_fn: Callable[[], Any]):
         self._get_db = get_db_fn
+        self._schema_lock = threading.Lock()
+        self._schema_ready = False
+
+    def ensure_schema(self, conn: Optional[Any] = None) -> None:
+        """Create collaboration tables/indexes if an existing DB lacks them."""
+        if self._schema_ready:
+            return
+        with self._schema_lock:
+            if self._schema_ready:
+                return
+            owns_conn = conn is None
+            db_conn = self._get_db() if owns_conn else conn
+            try:
+                with db_conn.cursor() as cur:
+                    cur.execute(self._SCHEMA_CHECK_SQL)
+                    row = cur.fetchone()
+                    ready = bool(row["ready"] if isinstance(row, dict) else row[0]) if row else False
+                    if not ready:
+                        cur.execute(self._SCHEMA_DDL_SQL)
+                db_conn.commit()
+                self._schema_ready = True
+            except Exception:
+                db_conn.rollback()
+                raise
+            finally:
+                if owns_conn:
+                    db_conn.close()
+
+    def _connect(self) -> Any:
+        conn = self._get_db()
+        if not self._schema_ready:
+            try:
+                self.ensure_schema(conn)
+            except Exception:
+                conn.close()
+                raise
+        return conn
 
     def _get_role(self, cur: Any, workspace_id: str, user_id: str) -> Optional[str]:
         cur.execute(
@@ -65,7 +176,7 @@ class WorkspaceService:
             raise ValueError("Workspace name must be 120 characters or fewer.")
         cleaned_desc = (description or "").strip()[:500]
 
-        conn = self._get_db()
+        conn = self._connect()
         try:
             with conn.cursor() as cur:
                 cur.execute(
@@ -96,7 +207,7 @@ class WorkspaceService:
             conn.close()
 
     def list_workspaces_for_user(self, user_id: str) -> List[Dict[str, Any]]:
-        conn = self._get_db()
+        conn = self._connect()
         try:
             with conn.cursor() as cur:
                 cur.execute(
@@ -129,7 +240,7 @@ class WorkspaceService:
             conn.close()
 
     def get_workspace_for_user(self, workspace_id: str, user_id: str) -> Optional[Dict[str, Any]]:
-        conn = self._get_db()
+        conn = self._connect()
         try:
             with conn.cursor() as cur:
                 cur.execute(
@@ -152,7 +263,7 @@ class WorkspaceService:
             conn.close()
 
     def delete_workspace(self, workspace_id: str, actor_id: str) -> bool:
-        conn = self._get_db()
+        conn = self._connect()
         try:
             with conn.cursor() as cur:
                 role = self._get_role(cur, workspace_id, actor_id)
@@ -169,7 +280,7 @@ class WorkspaceService:
             conn.close()
 
     def list_members(self, workspace_id: str, actor_id: str) -> List[Dict[str, Any]]:
-        conn = self._get_db()
+        conn = self._connect()
         try:
             with conn.cursor() as cur:
                 role = self._get_role(cur, workspace_id, actor_id)
@@ -206,7 +317,7 @@ class WorkspaceService:
         if not email:
             raise ValueError("Member email is required.")
 
-        conn = self._get_db()
+        conn = self._connect()
         try:
             with conn.cursor() as cur:
                 actor_role = self._get_role(cur, workspace_id, actor_id)
@@ -246,7 +357,7 @@ class WorkspaceService:
             conn.close()
 
     def remove_member(self, workspace_id: str, actor_id: str, target_user_id: str) -> bool:
-        conn = self._get_db()
+        conn = self._connect()
         try:
             with conn.cursor() as cur:
                 actor_role = self._get_role(cur, workspace_id, actor_id)
@@ -271,7 +382,7 @@ class WorkspaceService:
             conn.close()
 
     def list_workspace_analyses(self, workspace_id: str, actor_id: str) -> List[Dict[str, Any]]:
-        conn = self._get_db()
+        conn = self._connect()
         try:
             with conn.cursor() as cur:
                 role = self._get_role(cur, workspace_id, actor_id)
@@ -315,7 +426,7 @@ class WorkspaceService:
         name: str,
         filename: str,
     ) -> Dict[str, Any]:
-        conn = self._get_db()
+        conn = self._connect()
         try:
             with conn.cursor() as cur:
                 role = self._get_role(cur, workspace_id, actor_id)
@@ -348,7 +459,7 @@ class WorkspaceService:
     def get_workspace_analysis(
         self, workspace_id: str, actor_id: str, analysis_id: str
     ) -> Optional[Dict[str, Any]]:
-        conn = self._get_db()
+        conn = self._connect()
         try:
             with conn.cursor() as cur:
                 role = self._get_role(cur, workspace_id, actor_id)
@@ -380,7 +491,7 @@ class WorkspaceService:
         cleaned = (new_name or "").strip()
         if not cleaned:
             raise ValueError("Analysis name cannot be empty.")
-        conn = self._get_db()
+        conn = self._connect()
         try:
             with conn.cursor() as cur:
                 role = self._get_role(cur, workspace_id, actor_id)
@@ -406,7 +517,7 @@ class WorkspaceService:
     def remove_analysis_from_workspace(
         self, workspace_id: str, actor_id: str, analysis_id: str
     ) -> bool:
-        conn = self._get_db()
+        conn = self._connect()
         try:
             with conn.cursor() as cur:
                 role = self._get_role(cur, workspace_id, actor_id)
@@ -428,7 +539,7 @@ class WorkspaceService:
     def list_comments(
         self, workspace_id: str, actor_id: str, analysis_id: str
     ) -> List[Dict[str, Any]]:
-        conn = self._get_db()
+        conn = self._connect()
         try:
             with conn.cursor() as cur:
                 role = self._get_role(cur, workspace_id, actor_id)
@@ -468,7 +579,7 @@ class WorkspaceService:
         if len(cleaned) > 2000:
             raise ValueError("Comment must be 2000 characters or fewer.")
 
-        conn = self._get_db()
+        conn = self._connect()
         try:
             with conn.cursor() as cur:
                 role = self._get_role(cur, workspace_id, actor_id)
@@ -496,7 +607,7 @@ class WorkspaceService:
             conn.close()
 
     def delete_comment(self, workspace_id: str, actor_id: str, comment_id: str) -> bool:
-        conn = self._get_db()
+        conn = self._connect()
         try:
             with conn.cursor() as cur:
                 role = self._get_role(cur, workspace_id, actor_id)

@@ -22,7 +22,9 @@ from utils.workspaces import (
 class FakeDB:
     """In-memory relational mock for WorkspaceService PostgreSQL queries."""
 
-    def __init__(self):
+    def __init__(self, schema_ready: bool = True):
+        self.schema_ready = schema_ready
+        self.schema_ddl_runs = 0
         self.users = {}          # id -> {id, email, full_name}
         self.workspaces = {}     # id -> {id, name, description, owner_id, created_at, updated_at}
         self.members = {}        # (workspace_id, user_id) -> {workspace_id, user_id, role, added_at}
@@ -72,6 +74,15 @@ class _FakeCursor:
         q = " ".join(sql.split())
         self._results = []
         self.rowcount = 0
+
+        if "to_regclass('public.workspaces')" in q:
+            self._results = [{"ready": self.db.schema_ready}]
+            return
+
+        if "CREATE TABLE IF NOT EXISTS public.workspaces" in q:
+            self.db.schema_ready = True
+            self.db.schema_ddl_runs += 1
+            return
 
         if q.startswith("SELECT role FROM workspace_members"):
             wid, uid = params
@@ -416,3 +427,18 @@ def test_workspace_routes_auth_and_permissions(monkeypatch):
     )
     assert resp_rename.status_code == 200
     assert b"Editor or owner permission required" in resp_rename.data
+
+
+def test_auto_creates_missing_workspace_tables():
+    db = FakeDB(schema_ready=False)
+    owner_id = db.add_user("owner@example.com", "Owner")
+    svc = WorkspaceService(db.connect)
+
+    # First call detects missing tables and runs DDL automatically
+    assert svc.list_workspaces_for_user(owner_id) == []
+    assert db.schema_ready is True
+    assert db.schema_ddl_runs == 1
+
+    # Subsequent calls do not re-run DDL
+    svc.create_workspace(owner_id, "Team Alpha")
+    assert db.schema_ddl_runs == 1
